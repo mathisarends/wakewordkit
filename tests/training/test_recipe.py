@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("yaml")
 
 from wakewordkit.training import load_recipe  # noqa: E402
-from wakewordkit.training._recipe import parse_recipe  # noqa: E402
+from wakewordkit.training.recipe import parse_recipe  # noqa: E402
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "training" / "hey_cara.yaml"
 

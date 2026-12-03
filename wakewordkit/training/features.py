@@ -13,8 +13,8 @@ from numpy.typing import NDArray
 from openwakeword.utils import AudioFeatures
 from tqdm import tqdm
 
-from ._augment import Audio, Augmenter, load_audio, load_impulse_responses
-from ._recipe import SAMPLE_RATE, WINDOW_SAMPLES, Recipe, Workspace
+from .augment import Audio, Augmenter, load_audio, load_impulse_responses
+from .recipe import SAMPLE_RATE, WINDOW_SAMPLES, Recipe, Workspace
 
 logger = logging.getLogger(__name__)
 

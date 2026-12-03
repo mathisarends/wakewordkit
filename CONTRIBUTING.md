@@ -51,6 +51,7 @@ not from its modules. Modules depend on each other in one direction only,
 | `backend.py` | `Backend`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
 | `models.py` | `WakeWord`, `CustomWakeWord` and resolving a selection to unique model files. |
 | `audio.py` | `AudioFormat` and the PCM input types, plus `Normalizer`: validated decoding, downmixing and stateful resampling to 16 kHz mono PCM16. |
+| `training/` | Optional trainer (`train` extra, `wakewordkit-train`). Uses the public API only; nothing in the core imports it. See [docs/TRAINING.md](docs/TRAINING.md). |
 
 A `Stream` owns everything a reset must discard, including the backend. It is
 never cleared: `reset()` builds a new one and swaps it in, so a failed model load

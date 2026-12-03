@@ -4,9 +4,9 @@ from pathlib import Path
 
 import sounddevice
 
-from ..audio import AudioFormat
-from ._augment import load_audio
-from ._scoring import peak_score, scoring_detector
+from .. import AudioFormat
+from .augment import load_audio
+from .scoring import peak_score, scoring_detector
 
 _BLOCK_SECONDS = 0.08
 _SHOW_FROM = 0.1

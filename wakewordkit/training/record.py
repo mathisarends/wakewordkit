@@ -9,7 +9,7 @@ import sounddevice
 import soundfile
 from numpy.typing import NDArray
 
-from ._recipe import SAMPLE_RATE, Workspace
+from .recipe import SAMPLE_RATE, Workspace
 
 _TAKE_SECONDS = 2.5
 _TIPS = (

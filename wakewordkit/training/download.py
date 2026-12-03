@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from tqdm import tqdm
 
-from ._recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
+from .recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
 
 _PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 _FEATURES_BASE = (

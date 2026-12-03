@@ -6,9 +6,9 @@ from pathlib import Path
 
 from piper_tts import PiperVoice, SynthesisConfig
 
-from ._recipe import Recipe, Workspace
-from ._scoring import peak_score, scoring_detector
-from ._synthesize import load_voice, speaker_count, synthesize_clip
+from .recipe import Recipe, Workspace
+from .scoring import peak_score, scoring_detector
+from .synthesize import load_voice, speaker_count, synthesize_clip
 
 
 def check_phrases(

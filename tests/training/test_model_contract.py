@@ -4,10 +4,13 @@ import pytest
 pytest.importorskip("torch")
 pytest.importorskip("onnx")
 
-from wakewordkit import CustomWakeWord, WakeWordDetector  # noqa: E402
-from wakewordkit.audio import MODEL_AUDIO_FORMAT  # noqa: E402
-from wakewordkit.training._download import npy_header  # noqa: E402
-from wakewordkit.training._train import WakeWordClassifier, export_onnx  # noqa: E402
+from wakewordkit import (  # noqa: E402
+    MODEL_AUDIO_FORMAT,
+    CustomWakeWord,
+    WakeWordDetector,
+)
+from wakewordkit.training.download import npy_header  # noqa: E402
+from wakewordkit.training.train import WakeWordClassifier, export_onnx  # noqa: E402
 
 
 @pytest.mark.integration

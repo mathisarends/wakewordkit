@@ -10,7 +10,7 @@ import torch
 from numpy.typing import NDArray
 from torch import nn
 
-from ._recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
+from .recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
 
 logger = logging.getLogger(__name__)
 

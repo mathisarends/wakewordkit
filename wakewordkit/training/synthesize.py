@@ -17,7 +17,7 @@ from piper_tts.phonemize_espeak import ESPEAK_DATA_DIR
 from scipy.signal import resample_poly
 from tqdm import tqdm
 
-from ._recipe import CLIP_KINDS, SAMPLE_RATE, Recipe, Workspace
+from .recipe import CLIP_KINDS, SAMPLE_RATE, Recipe, Workspace
 
 logger = logging.getLogger(__name__)
 

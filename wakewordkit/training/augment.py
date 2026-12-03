@@ -8,7 +8,7 @@ import soundfile
 from numpy.typing import NDArray
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
 
-from ._recipe import SAMPLE_RATE, WINDOW_SAMPLES
+from .recipe import SAMPLE_RATE, WINDOW_SAMPLES
 
 type Audio = NDArray[np.float32]
 type Window = NDArray[np.int16]

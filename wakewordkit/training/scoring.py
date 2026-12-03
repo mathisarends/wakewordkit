@@ -5,10 +5,8 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from ..audio import MODEL_AUDIO_FORMAT
-from ..detector import WakeWordDetector
-from ..models import CustomWakeWord
-from ._recipe import SAMPLE_RATE
+from .. import MODEL_AUDIO_FORMAT, CustomWakeWord, WakeWordDetector
+from .recipe import SAMPLE_RATE
 
 # Report nearly every score; WakeWordDetector ignores scores of exactly 0.
 _REPORT_ALL = 1e-6

@@ -3,8 +3,8 @@ import pytest
 pytest.importorskip("piper_tts")
 
 from wakewordkit.training import Workspace  # noqa: E402
-from wakewordkit.training._recipe import parse_recipe  # noqa: E402
-from wakewordkit.training._synthesize import plan_jobs  # noqa: E402
+from wakewordkit.training.recipe import parse_recipe  # noqa: E402
+from wakewordkit.training.synthesize import plan_jobs  # noqa: E402
 
 
 @pytest.fixture

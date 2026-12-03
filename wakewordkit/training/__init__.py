@@ -3,7 +3,7 @@
 Run ``wakewordkit-train --help`` or see docs/TRAINING.md.
 """
 
-from ._recipe import Recipe, VoiceSpec, Workspace, default_workdir, load_recipe
+from .recipe import Recipe, VoiceSpec, Workspace, default_workdir, load_recipe
 
 __all__ = [
     "Recipe",

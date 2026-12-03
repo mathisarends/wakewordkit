@@ -6,7 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
-from ._recipe import Recipe, Workspace, default_workdir, load_recipe
+from .recipe import Recipe, Workspace, default_workdir, load_recipe
 
 _PIPELINE = ("download", "synthesize", "features", "train")
 
@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if args.command == "devices":
-        from ._listen import list_devices
+        from .listen import list_devices
 
         list_devices()
         return
@@ -37,22 +37,22 @@ def main(argv: list[str] | None = None) -> None:
             _run_step("train", recipe, workspace, args.workers)
             _copy_model(workspace, args.output)
         case "record":
-            from . import _record
+            from . import record as recording
 
             if args.kind == "positive":
-                _record.record_positive(workspace, args.takes, args.device)
+                recording.record_positive(workspace, args.takes, args.device)
             else:
-                _record.record_long(workspace, args.kind, args.minutes, args.device)
+                recording.record_long(workspace, args.kind, args.minutes, args.device)
         case "listen":
-            from ._listen import listen
+            from .listen import listen
 
             listen(model, args.threshold, args.device)
         case "score":
-            from ._listen import score_files
+            from .listen import score_files
 
             score_files(model, args.paths, args.threshold)
         case "phrases":
-            from ._phrases import check_phrases
+            from .phrases import check_phrases
 
             check_phrases(recipe, workspace, model, args.threshold, args.takes)
 
@@ -60,19 +60,19 @@ def main(argv: list[str] | None = None) -> None:
 def _run_step(step: str, recipe: Recipe, workspace: Workspace, workers: int) -> None:
     match step:
         case "download":
-            from ._download import download_all
+            from .download import download_all
 
             download_all(recipe, workspace)
         case "synthesize":
-            from ._synthesize import synthesize_all
+            from .synthesize import synthesize_all
 
             synthesize_all(recipe, workspace, workers)
         case "features":
-            from ._features import build_features
+            from .features import build_features
 
             build_features(recipe, workspace, workers)
         case "train":
-            from ._train import train
+            from .train import train
 
             train(recipe, workspace)
 
