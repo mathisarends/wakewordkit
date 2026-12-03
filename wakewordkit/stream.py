@@ -10,9 +10,8 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from ._backend import Backend
-from ._pcm import Normalizer
-from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame
+from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame, Normalizer
+from .backend import Backend
 
 BLOCK = 1280
 SAMPLE_RATE = MODEL_AUDIO_FORMAT.sample_rate

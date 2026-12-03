@@ -3,7 +3,7 @@ import pytest
 import soxr
 
 from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat
-from wakewordkit._pcm import Normalizer
+from wakewordkit.audio import Normalizer
 
 
 def normalize(samples, rate, cuts=()):

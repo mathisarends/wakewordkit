@@ -7,7 +7,7 @@ Install the optional example dependencies first:
 
 import asyncio
 
-from _microphone import MicrophoneFrames
+from microphone import MicrophoneFrames
 
 from wakewordkit import WakeWordDetector
 

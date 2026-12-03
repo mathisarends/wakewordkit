@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from wakewordkit._backend import _validate_session, create_model
+from wakewordkit.backend import _validate_session, create_model
 
 
 def session(input_shape, output_shape, input_type="tensor(float)", extra=False):

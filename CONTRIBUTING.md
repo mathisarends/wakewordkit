@@ -27,17 +27,17 @@ The package version has one source: `wakewordkit.__version__`, read by Hatch.
 
 ## Architecture
 
-The public API is what `wakewordkit/__init__.py` exports. Modules depend on each
-other in one direction only:
+The public API is what `wakewordkit/__init__.py` exports; import from the package,
+not from its modules. Modules depend on each other in one direction only,
+`detector -> stream -> (audio, backend)`:
 
 | Module | Responsibility |
 | --- | --- |
 | `detector.py` | `WakeWordDetector`: validated configuration, one-operation-at-a-time admission, and the sync/async surface. Holds no audio state. |
-| `_stream.py` | `Stream`: one ordered stream, synchronous and unaware of threads. Normalized PCM -> 80 ms blocks -> scores -> threshold and audio-time cooldown. |
-| `_pcm.py` | `Normalizer`: validated decoding, downmixing and stateful resampling to 16 kHz mono PCM16. |
-| `_backend.py` | `Backend`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
+| `stream.py` | `Stream`: one ordered stream, synchronous and unaware of threads. Normalized PCM -> 80 ms blocks -> scores -> threshold and audio-time cooldown. Also defines `Detection`. |
+| `backend.py` | `Backend`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
 | `models.py` | `WakeWord`, `CustomWakeWord` and resolving a selection to unique model files. |
-| `audio.py` | `AudioFormat` and the PCM input types. |
+| `audio.py` | `AudioFormat` and the PCM input types, plus `Normalizer`: validated decoding, downmixing and stateful resampling to 16 kHz mono PCM16. |
 
 A `Stream` owns everything a reset must discard, including the backend. It is
 never cleared: `reset()` builds a new one and swaps it in, so a failed model load

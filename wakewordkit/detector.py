@@ -8,9 +8,9 @@ from contextlib import contextmanager
 
 import numpy as np
 
-from ._stream import Detection, Stream
 from .audio import AudioFormat, AudioFrame
 from .models import WakeWordSpec, select_models
+from .stream import Detection, Stream
 
 __all__ = ["Detection", "WakeWordDetector", "WakeWordSpec"]
 

@@ -126,7 +126,7 @@ def test_reset_failure_preserves_previous_stream(fake_model, monkeypatch):
     def fail(*args):
         raise ValueError("model load failed")
 
-    monkeypatch.setattr("wakewordkit._backend.create_model", fail)
+    monkeypatch.setattr("wakewordkit.backend.create_model", fail)
     with pytest.raises(ValueError, match="load failed"):
         detector.reset()
     assert detector._stream.backend.model is model
