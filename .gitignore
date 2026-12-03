@@ -94,3 +94,6 @@ docs/node_modules/
 bandit-report.json
 
 .claude/
+
+# Editor schema for smelt.yml; regenerate with: uv run smelt config schema > .smelt.schema.json
+/.smelt.schema.json

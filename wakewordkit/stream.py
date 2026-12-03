@@ -13,8 +13,8 @@ from numpy.typing import NDArray
 from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame, Normalizer
 from .backend import Backend
 
-BLOCK = 1280
-SAMPLE_RATE = MODEL_AUDIO_FORMAT.sample_rate
+_BLOCK = 1280
+_SAMPLE_RATE = MODEL_AUDIO_FORMAT.sample_rate
 _NO_SAMPLES: NDArray[np.int16] = np.empty(0, dtype=np.int16)
 
 
@@ -28,7 +28,7 @@ class Detection:
 
     @property
     def timestamp(self) -> float | None:
-        return None if self.sample_index is None else self.sample_index / SAMPLE_RATE
+        return None if self.sample_index is None else self.sample_index / _SAMPLE_RATE
 
 
 class Stream:
@@ -49,7 +49,7 @@ class Stream:
     ) -> None:
         # Bind a known format before the comparatively slow model load.
         self._normalizer = None if format is None else Normalizer(_checked(format))
-        self.backend = Backend(models, vad_threshold)
+        self._backend = Backend(models, vad_threshold)
         self._threshold = threshold
         self._cooldown = cooldown
         self._pending = _NO_SAMPLES
@@ -75,7 +75,7 @@ class Stream:
         detections = self._score_complete_blocks(delayed)
         tail, self._pending = self._pending, _NO_SAMPLES
         if tail.size:
-            detection = self._score(np.pad(tail, (0, BLOCK - tail.size)), tail.size)
+            detection = self._score(np.pad(tail, (0, _BLOCK - tail.size)), tail.size)
             if detection is not None:
                 detections.append(detection)
         self._closed = True
@@ -100,10 +100,10 @@ class Stream:
     def _score_complete_blocks(self, samples: NDArray[np.int16]) -> list[Detection]:
         if self._pending.size:
             samples = np.concatenate((self._pending, samples))
-        complete = samples.size - samples.size % BLOCK
+        complete = samples.size - samples.size % _BLOCK
         scored = (
-            self._score(samples[start : start + BLOCK], BLOCK)
-            for start in range(0, complete, BLOCK)
+            self._score(samples[start : start + _BLOCK], _BLOCK)
+            for start in range(0, complete, _BLOCK)
         )
         detections = [detection for detection in scored if detection is not None]
         self._pending = samples[complete:].copy()
@@ -112,7 +112,7 @@ class Stream:
     def _score(self, block: NDArray[np.int16], valid_samples: int) -> Detection | None:
         """At most one detection per block: the best eligible model, unless cooling."""
         try:
-            scores = self.backend.predict(block)
+            scores = self._backend.predict(block)
         except Exception:
             self._closed = True
             raise
@@ -125,7 +125,7 @@ class Stream:
         }
         cooling = (
             self._last_trigger is not None
-            and (self._clock - self._last_trigger) / SAMPLE_RATE < self._cooldown
+            and (self._clock - self._last_trigger) / _SAMPLE_RATE < self._cooldown
         )
         if not eligible or cooling:
             return None

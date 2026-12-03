@@ -6,8 +6,6 @@ from enum import Enum
 from importlib.util import find_spec
 from pathlib import Path
 
-__all__ = ["CustomWakeWord", "WakeWord", "WakeWordSpec"]
-
 
 class WakeWord(Enum):
     ALEXA = "alexa_v0.1"
@@ -65,24 +63,21 @@ def select_models(wake_words: Iterable[WakeWordSpec]) -> dict[Path, str]:
     The backend identifies models by file stem and detections by label, so paths,
     stems and labels must each be unique (compared case-insensitively).
     """
-    models: dict[Path, str] = {}
-    taken: set[tuple[str, str]] = set()
-    for spec in [_resolve(item) for item in wake_words] or list(WakeWord):
-        path = spec.path.resolve()
+    specs = [_resolve(item) for item in wake_words] or list(WakeWord)
+    paths = [spec.path.resolve() for spec in specs]
+    for path in paths:
         if not path.is_file():
             raise FileNotFoundError(f"Wake word model not found: {path}")
-        identity = {
-            ("path", str(path).casefold()),
-            ("stem", path.stem.casefold()),
-            ("label", spec.label.casefold()),
-        }
-        if taken & identity:
+    for keys in (
+        [str(path).casefold() for path in paths],
+        [path.stem.casefold() for path in paths],
+        [spec.label.casefold() for spec in specs],
+    ):
+        if len(set(keys)) != len(keys):
             raise ValueError(
                 "Model paths, file stems and public labels must be unique."
             )
-        taken |= identity
-        models[path] = spec.label
-    return models
+    return {path: spec.label for path, spec in zip(paths, specs, strict=True)}
 
 
 def _resolve(spec: WakeWordSpec) -> WakeWord | CustomWakeWord:

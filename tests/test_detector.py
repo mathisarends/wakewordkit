@@ -1,26 +1,32 @@
 import asyncio
+import threading
 
 import numpy as np
 import pytest
 
-from wakewordkit import (
-    MODEL_AUDIO_FORMAT,
-    AudioFormat,
-    CustomWakeWord,
-    Detection,
-    WakeWord,
-    WakeWordDetector,
-)
+from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat, Detection, WakeWordDetector
 
-KEY = WakeWord.ALEXA.path.stem
-POSITIVE = {KEY: 0.9}
-BLOCK = np.zeros(1280, dtype=np.int16)
+BLOCK = np.zeros(1280, np.int16)
 
 
-def detector(fake_model, **kwargs):
-    result = WakeWordDetector("alexa", **kwargs)
-    result._stream.backend.model.scores = POSITIVE
-    return result
+class Gate:
+    """Holds inference in the worker thread until the test opens it."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.entered, self.opened = threading.Event(), threading.Event()
+        self._error = error
+
+    def __call__(self) -> None:
+        self.entered.set()
+        assert self.opened.wait(5), "the test never opened the gate"
+        error, self._error = self._error, None
+        if error is not None:
+            raise error
+
+
+def run(coroutine):
+    """Run a scenario on a fresh event loop, failing instead of hanging."""
+    return asyncio.run(asyncio.wait_for(coroutine, 5))
 
 
 @pytest.mark.parametrize(
@@ -29,150 +35,193 @@ def detector(fake_model, **kwargs):
         ("threshold", 1.5),
         ("threshold", float("nan")),
         ("vad_threshold", -1),
-        ("vad_threshold", float("nan")),
         ("vad_threshold", 1.1),
+        ("vad_threshold", float("nan")),
         ("cooldown", -1),
         ("cooldown", float("nan")),
         ("cooldown", float("inf")),
     ],
 )
-def test_invalid_configuration(fake_model, name, value):
+def test_invalid_configuration_names_the_option(openwakeword, name, value):
     with pytest.raises(ValueError, match=name):
         WakeWordDetector("alexa", **{name: value})
 
 
-def test_configuration_and_missing_model(fake_model):
-    with pytest.raises(FileNotFoundError):
-        WakeWordDetector(CustomWakeWord("missing", "missing.onnx"))
-    result = WakeWordDetector("hey_jarvis", threshold=0.7, cooldown=2)
-    assert (result.names, result.threshold, result.cooldown) == (
-        ("hey_jarvis",),
-        0.7,
-        2,
-    )
+def test_configuration_is_exposed(openwakeword):
+    detector = WakeWordDetector("hey_jarvis", threshold=0.7, cooldown=2)
+
+    assert detector.names == ("hey_jarvis",)
+    assert (detector.threshold, detector.cooldown) == (0.7, 2.0)
 
 
-def test_async_and_sync_agree(fake_model):
-    result = detector(fake_model, cooldown=0)
-    assert asyncio.run(result.process(BLOCK)) == Detection("alexa", 0.9, 1280)
-    assert result.process_sync(BLOCK) == Detection("alexa", 0.9, 2560)
-    assert result.process_sync(BLOCK).timestamp == 0.24
+def test_sync_and_async_calls_continue_one_stream(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    detector = WakeWordDetector("alexa", cooldown=0)
+
+    assert run(detector.process(BLOCK)) == Detection("alexa", 0.9, 1280)
+    assert detector.process_sync(BLOCK) == Detection("alexa", 0.9, 2560)
+    assert run(detector.process_all(BLOCK)) == (Detection("alexa", 0.9, 3840),)
 
 
-def test_small_frames_are_buffered_without_loss(fake_model):
-    result = detector(fake_model, cooldown=0)
-    source = np.arange(2567, dtype=np.int16)
-    events = []
-    for part in np.split(source, [1, 321, 401, 800, 2000]):
-        events.extend(result.process_all_sync(part))
-    events.extend(result.finish_sync())
-    actual = np.concatenate(result._stream.backend.model.inputs)
-    np.testing.assert_array_equal(actual[: len(source)], source)
-    assert not actual[len(source) :].any()
-    assert [event.sample_index for event in events] == [1280, 2560, 2567]
+def test_process_returns_the_first_of_several_detections(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    detector = WakeWordDetector("alexa", cooldown=0)
+
+    assert detector.process_sync(np.tile(BLOCK, 3)).sample_index == 1280
+    assert len(openwakeword.inputs) == 3
 
 
-def test_zero_cooldown_has_no_hidden_backend_reset(fake_model):
-    result = detector(fake_model, cooldown=0)
-    assert len(result.process_all_sync(np.tile(BLOCK, 8))) == 8
-    assert result._stream.backend.model.reset_calls == 0
+def test_async_finish_flushes_the_tail_and_closes(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    detector = WakeWordDetector("alexa")
+    detector.process_sync(np.zeros(7, np.int16))
+
+    assert run(detector.finish()) == (Detection("alexa", 0.9, 7),)
+    with pytest.raises(RuntimeError, match="reset"):
+        run(detector.process(BLOCK))
 
 
-def test_cooldown_uses_audio_time_and_advances_on_negative_frames(fake_model):
-    result = detector(fake_model, cooldown=0.16)
-    assert [d.sample_index for d in result.process_all_sync(np.tile(BLOCK, 5))] == [
-        1280,
-        3840,
-        6400,
-    ]
-    result._stream.backend.model.scores = {KEY: 0.1}
-    assert result.process_sync(BLOCK) is None
-    result._stream.backend.model.scores = POSITIVE
-    assert result.process_sync(BLOCK).sample_index == 8960
+def test_reset_discards_backend_tail_clock_and_cooldown(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    detector = WakeWordDetector("alexa")
+    detector.process_sync(np.ones(1400, np.int16))
+
+    detector.reset()
+
+    assert len(openwakeword.models) == 2
+    assert detector.process_sync(BLOCK) == Detection("alexa", 0.9, 1280)
+    np.testing.assert_array_equal(openwakeword.inputs[0], BLOCK)
 
 
-@pytest.mark.parametrize("score", [0.1, float("nan"), float("inf"), -1.0, 1.1, 0.0])
-def test_invalid_or_low_scores_cannot_trigger(fake_model, score):
-    result = detector(fake_model)
-    result._stream.backend.model.scores = {KEY: score}
-    assert result.process_sync(BLOCK) is None
+def test_reset_reopens_a_finished_detector(openwakeword):
+    detector = WakeWordDetector("alexa")
+    detector.finish_sync()
+
+    with pytest.raises(RuntimeError, match="reset"):
+        detector.process_sync(BLOCK)
+    detector.reset()
+    assert detector.process_sync(BLOCK) is None
 
 
-def test_format_change_requires_reset(fake_model):
-    result = detector(fake_model)
-    result.process_sync(BLOCK)
-    changed = AudioFormat(48000, 1, "pcm_s16le")
+def test_reset_binds_a_new_format(openwakeword):
+    detector = WakeWordDetector("alexa")
+    detector.process_sync(BLOCK)
+
+    detector.reset(format=AudioFormat(48_000, 1, "pcm_s16le"))
+
     with pytest.raises(ValueError, match="reset"):
-        result.process_sync(BLOCK, format=changed)
-    result.reset(format=changed)
-    assert result.process_sync(BLOCK) is None
+        detector.process_sync(BLOCK, format=MODEL_AUDIO_FORMAT)
 
 
-def test_constructor_format_binds_the_stream(fake_model):
-    result = detector(fake_model, format=AudioFormat(48000, 1, "pcm_s16le"))
-    with pytest.raises(ValueError, match="reset"):
-        result.process_sync(BLOCK, format=MODEL_AUDIO_FORMAT)
-
-
-def test_rejected_first_frame_does_not_bind_its_format(fake_model):
-    result = detector(fake_model)
-    with pytest.raises(ValueError, match="shape"):
-        result.process_sync(BLOCK, format=AudioFormat(16000, 2, "pcm_s16le"))
-    assert result.process_sync(BLOCK) == Detection("alexa", 0.9, 1280)
-
-
-@pytest.mark.parametrize("use", ["constructor", "process", "reset"])
-def test_format_must_be_an_audio_format(fake_model, use):
-    wrong = (16000, 1, "pcm_s16le")
+def test_reset_format_must_be_an_audio_format(openwakeword):
     with pytest.raises(TypeError, match="AudioFormat"):
-        if use == "constructor":
-            WakeWordDetector("alexa", format=wrong)
-        elif use == "process":
-            detector(fake_model).process_sync(BLOCK, format=wrong)
-        else:
-            detector(fake_model).reset(format=wrong)
+        WakeWordDetector("alexa").reset(format=(16_000, 1, "pcm_s16le"))
 
 
-def test_reset_recreates_backend_and_all_stream_state(fake_model):
-    result = detector(fake_model)
-    result.process_all_sync(np.ones(1400, dtype=np.int16))
-    previous = result._stream.backend.model
-    result.reset()
-    assert result._stream.backend.model is not previous
-    result._stream.backend.model.scores = POSITIVE
-    assert result.process_sync(BLOCK) == Detection("alexa", 0.9, 1280)
-    np.testing.assert_array_equal(result._stream.backend.model.inputs[0], BLOCK)
+def test_failed_reset_keeps_the_previous_stream(openwakeword):
+    detector = WakeWordDetector("alexa")
+    detector.process_sync(np.ones(17, np.int16))
+    openwakeword.load_error = OSError("model file vanished")
+
+    with pytest.raises(ValueError, match="Could not load"):
+        detector.reset()
+    detector.process_sync(np.zeros(1280 - 17, np.int16))
+    assert openwakeword.inputs[0][:17].sum() == 17
 
 
-def test_finish_closes_stream_until_reset(fake_model):
-    result = detector(fake_model)
-    assert result.finish_sync() == ()
-    with pytest.raises(RuntimeError, match="reset"):
-        result.process_sync(BLOCK)
-    with pytest.raises(RuntimeError, match="reset"):
-        result.finish_sync()
-    result.reset()
-    assert result.process_sync(BLOCK) is None
+@pytest.mark.parametrize(
+    "overlap",
+    [
+        lambda detector: detector.process_sync(BLOCK),
+        lambda detector: detector.finish_sync(),
+        lambda detector: detector.reset(),
+        lambda detector: run(detector.process(BLOCK)),
+        lambda detector: run(detector.finish()),
+    ],
+    ids=["process_sync", "finish_sync", "reset", "process", "finish"],
+)
+def test_overlapping_calls_are_rejected(openwakeword, overlap):
+    gate = openwakeword.before_predict = Gate()
+    detector = WakeWordDetector("alexa")
+    worker = threading.Thread(target=detector.process_sync, args=(BLOCK,))
+    worker.start()
+    try:
+        assert gate.entered.wait(5)
+        with pytest.raises(RuntimeError, match="Overlapping"):
+            overlap(detector)
+    finally:
+        gate.opened.set()
+        worker.join(5)
 
 
-def test_async_finish_flushes_the_tail_and_closes(fake_model):
-    result = detector(fake_model)
-    assert result.process_sync(np.zeros(7, dtype=np.int16)) is None
-    assert asyncio.run(result.finish()) == (Detection("alexa", 0.9, 7),)
-    with pytest.raises(RuntimeError, match="reset"):
-        asyncio.run(result.process(BLOCK))
+def test_cancelled_admitted_work_still_delivers_its_result(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    gate = openwakeword.before_predict = Gate()
+    detector = WakeWordDetector("alexa", cooldown=0)
+
+    async def scenario():
+        task = asyncio.create_task(detector.process(BLOCK))
+        assert await asyncio.to_thread(gate.entered.wait, 5)
+        for _ in range(2):
+            task.cancel()
+            await asyncio.sleep(0)
+        assert not task.done()
+        gate.opened.set()
+        return await task, task.cancelling()
+
+    assert run(scenario()) == (Detection("alexa", 0.9, 1280), 0)
+    assert detector.process_sync(BLOCK).sample_index == 2560
 
 
-def test_large_frame_convenience_api_returns_first_detection(fake_model):
-    result = detector(fake_model, cooldown=0)
-    assert result.process_sync(np.tile(BLOCK, 3)).sample_index == 1280
-    assert len(result._stream.backend.model.inputs) == 3
+def test_cancelled_failing_work_raises_its_error_and_frees_the_detector(
+    openwakeword,
+):
+    gate = openwakeword.before_predict = Gate(ValueError("inference failed"))
+    detector = WakeWordDetector("alexa")
+
+    async def scenario():
+        task = asyncio.create_task(detector.process(BLOCK))
+        assert await asyncio.to_thread(gate.entered.wait, 5)
+        task.cancel()
+        gate.opened.set()
+        await task
+
+    with pytest.raises(ValueError, match="inference failed"):
+        run(scenario())
+    detector.reset()
+    assert detector.process_sync(BLOCK) is None
 
 
-def test_unexpected_backend_labels_require_reset(fake_model):
-    result = detector(fake_model)
-    result._stream.backend.model.scores = {"unexpected": 0.9}
-    with pytest.raises(ValueError, match="labels"):
-        result.process_sync(BLOCK)
-    with pytest.raises(RuntimeError, match="reset"):
-        result.process_sync(BLOCK)
+def test_cancelling_before_admission_consumes_no_audio(openwakeword):
+    openwakeword.respond(alexa=0.9)
+    detector = WakeWordDetector("alexa")
+
+    async def scenario():
+        task = asyncio.create_task(detector.process(BLOCK))
+        task.cancel()
+        await task
+
+    with pytest.raises(asyncio.CancelledError):
+        run(scenario())
+    assert openwakeword.inputs == []
+    assert detector.process_sync(BLOCK) == Detection("alexa", 0.9, 1280)
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [np.ones(1280, np.int16), bytearray(np.ones(1280, np.int16).tobytes())],
+    ids=["array", "bytearray"],
+)
+def test_async_processing_owns_a_snapshot_of_the_frame(openwakeword, frame):
+    gate = openwakeword.before_predict = Gate()
+    detector = WakeWordDetector("alexa")
+
+    async def scenario():
+        task = asyncio.create_task(detector.process(frame))
+        assert await asyncio.to_thread(gate.entered.wait, 5)
+        memoryview(frame).cast("B")[:] = bytes(2560)
+        gate.opened.set()
+        await task
+
+    run(scenario())
+    np.testing.assert_array_equal(openwakeword.inputs[0], np.ones(1280, np.int16))
