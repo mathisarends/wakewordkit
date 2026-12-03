@@ -46,7 +46,7 @@ def microphone(monkeypatch):
     monkeypatch.setitem(
         sys.modules, "sounddevice", SimpleNamespace(RawInputStream=Stream)
     )
-    return load_example("_microphone"), Stream
+    return load_example("microphone"), Stream
 
 
 def test_microphone_start_failure_closes_allocated_stream(microphone):

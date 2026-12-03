@@ -73,5 +73,12 @@ The release includes intentional contract changes from 0.5.0.
 - Keep backend initialization warnings visible. Separate the MIT code license
   from upstream pretrained model licensing, including CC BY-NC-SA 4.0 restrictions.
 
+### Internal structure
+
+- Split the detector into a public facade and a private per-stream pipeline; a
+  reset replaces the stream object instead of clearing its fields. Isolate the
+  openWakeWord file-stem labels behind the backend boundary and move model
+  selection next to the model types. No public behavior changes.
+
 See [README.md](README.md) for the full contract and
 [docs/RELEASING.md](docs/RELEASING.md) for the release procedure.

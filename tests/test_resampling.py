@@ -3,11 +3,11 @@ import pytest
 import soxr
 
 from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat
-from wakewordkit._audio import _StreamingNormalizer
+from wakewordkit.audio import Normalizer
 
 
 def normalize(samples, rate, cuts=()):
-    normalizer = _StreamingNormalizer(AudioFormat(rate, 1, "pcm_s16le"))
+    normalizer = Normalizer(AudioFormat(rate, 1, "pcm_s16le"))
     parts = [normalizer.feed(part) for part in np.split(samples, cuts)]
     return np.concatenate([*parts, normalizer.finish()])
 
@@ -39,7 +39,7 @@ def test_downsampling_rejects_aliases_and_preserves_speech_band():
 
 def test_pcm16_fast_path_is_exact_and_shares_memory():
     samples = np.array([-32768, -1, 0, 1, 32767], dtype=np.int16)
-    result = _StreamingNormalizer(MODEL_AUDIO_FORMAT).feed(samples)
+    result = Normalizer(MODEL_AUDIO_FORMAT).feed(samples)
     np.testing.assert_array_equal(result, samples)
     assert np.shares_memory(result, samples)
 
@@ -50,7 +50,7 @@ def test_float_and_integer_pcm_agree(channels):
     floats = (ints.astype(np.float32) / 32768).astype(np.float32)
 
     def feed(frame, kind):
-        return _StreamingNormalizer(AudioFormat(16000, channels, kind)).feed(frame)
+        return Normalizer(AudioFormat(16000, channels, kind)).feed(frame)
 
     np.testing.assert_array_equal(feed(ints, "pcm_s16le"), feed(floats, "pcm_f32le"))
     np.testing.assert_array_equal(feed(ints.tobytes(), "pcm_s16le"), ints[:, 0])
@@ -72,11 +72,11 @@ def test_float_and_integer_pcm_agree(channels):
 )
 def test_invalid_pcm_is_rejected(frame, format):
     with pytest.raises(ValueError):
-        _StreamingNormalizer(format).feed(frame)
+        Normalizer(format).feed(frame)
 
 
 @pytest.mark.parametrize("kind", [bytearray, memoryview])
 def test_mutable_byte_buffers_are_supported(kind):
     source = np.arange(20, dtype=np.int16)
-    output = _StreamingNormalizer(MODEL_AUDIO_FORMAT).feed(kind(source.tobytes()))
+    output = Normalizer(MODEL_AUDIO_FORMAT).feed(kind(source.tobytes()))
     np.testing.assert_array_equal(output, source)

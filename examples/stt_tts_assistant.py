@@ -16,8 +16,8 @@ from collections import deque
 
 import numpy as np
 import sounddevice as sd
-from _microphone import MicrophoneFrames
 from dotenv import load_dotenv
+from microphone import MicrophoneFrames
 from openai import AsyncOpenAI
 
 from wakewordkit import Detection, WakeWordDetector
