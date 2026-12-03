@@ -1,3 +1,4 @@
+# smelt: ignore[TST012] -- needs downloaded Piper voices
 """Per-phrase check: how often does each phrase fire when spoken cleanly?"""
 
 import json
@@ -15,6 +16,7 @@ def check_phrases(
     recipe: Recipe,
     workspace: Workspace,
     model_path: Path,
+    *,
     threshold: float,
     takes: int,
     seed: int = 0,

@@ -6,6 +6,7 @@ import random
 from dataclasses import dataclass
 from multiprocessing import Pool
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import soundfile
@@ -38,7 +39,12 @@ class _Window:
 @dataclass(frozen=True, slots=True)
 class _FeatureSet:
     name: str
-    windows: list[_Window]
+    windows: tuple[_Window, ...]
+
+
+class _Split(NamedTuple):
+    train: list[Path]
+    test: list[Path]
 
 
 def build_features(
@@ -87,9 +93,11 @@ def _feature_sets(recipe: Recipe, workspace: Workspace) -> list[_FeatureSet]:
         for split in ("train", "test"):
             paths = sorted((workspace.clips / kind / split).glob("*.wav"))
             rounds = train_rounds if split == "train" else 1
-            windows = [_Window(mode, path) for _ in range(rounds) for path in paths]
+            windows = tuple(
+                _Window(mode, path) for _ in range(rounds) for path in paths
+            )
             feature_sets.append(_FeatureSet(f"{kind}_{split}", windows))
-    noise = [_Window("noise")] * settings.noise_windows
+    noise = (_Window("noise"),) * settings.noise_windows
     feature_sets.append(_FeatureSet("noise_train", noise))
     feature_sets.extend(_recording_sets(workspace, settings.recording_rounds))
     return feature_sets
@@ -97,56 +105,46 @@ def _feature_sets(recipe: Recipe, workspace: Workspace) -> list[_FeatureSet]:
 
 def _recording_sets(workspace: Workspace, rounds: int) -> list[_FeatureSet]:
     """Own recordings: positives are single takes; negatives may be long."""
-    positive = sorted((workspace.recordings / "positive").glob("*.wav"))
-    negative = sorted((workspace.recordings / "negative").glob("*.wav"))
-    positive_train, positive_test = _split(positive)
-    negative_train, negative_test = _split(negative)
-    negative_train_windows = _slices(negative_train)
+    positive = _split(sorted((workspace.recordings / "positive").glob("*.wav")))
+    negative = _split(sorted((workspace.recordings / "negative").glob("*.wav")))
+    negative_train = _slices(negative.train)
+    positive_train_windows = tuple(
+        _Window("positive", path) for _ in range(rounds) for path in positive.train
+    )
+    positive_test_windows = tuple(
+        _Window("positive", path)
+        for _ in range(_RECORDED_TEST_ROUNDS)
+        for path in positive.test
+    )
+    positive_clean_windows = tuple(_Window("clean", path) for path in positive.test)
+    negative_train_windows = tuple(
+        window for _ in range(max(1, rounds // 10)) for window in negative_train
+    )
     return [
-        _FeatureSet(
-            "recorded_positive_train",
-            [
-                _Window("positive", path)
-                for _ in range(rounds)
-                for path in positive_train
-            ],
-        ),
-        _FeatureSet(
-            "recorded_positive_test",
-            [
-                _Window("positive", path)
-                for _ in range(_RECORDED_TEST_ROUNDS)
-                for path in positive_test
-            ],
-        ),
-        _FeatureSet(
-            "recorded_positive_test_clean",
-            [_Window("clean", path) for path in positive_test],
-        ),
-        _FeatureSet(
-            "recorded_negative_train",
-            [w for _ in range(max(1, rounds // 10)) for w in negative_train_windows],
-        ),
-        _FeatureSet("recorded_negative_test", _slices(negative_test)),
+        _FeatureSet("recorded_positive_train", positive_train_windows),
+        _FeatureSet("recorded_positive_test", positive_test_windows),
+        _FeatureSet("recorded_positive_test_clean", positive_clean_windows),
+        _FeatureSet("recorded_negative_train", negative_train_windows),
+        _FeatureSet("recorded_negative_test", _slices(negative.test)),
     ]
 
 
-def _split(paths: list[Path]) -> tuple[list[Path], list[Path]]:
+def _split(paths: list[Path]) -> _Split:
     test = paths[::_RECORDING_TEST_EVERY]
     train = [path for path in paths if path not in test]
-    return train, test
+    return _Split(train, test)
 
 
-def _slices(paths: list[Path]) -> list[_Window]:
+def _slices(paths: list[Path]) -> tuple[_Window, ...]:
     """Cut long recordings into overlapping 2 s pieces."""
-    windows = []
+    windows: list[_Window] = []
     hop = WINDOW_SAMPLES // 2
     for path in paths:
         info = soundfile.info(path)
         frames = int(info.frames * SAMPLE_RATE / info.samplerate)
         for offset in range(0, max(1, frames - hop), hop):
             windows.append(_Window("negative", path, offset, WINDOW_SAMPLES))
-    return windows
+    return tuple(windows)
 
 
 _worker_augmenter: Augmenter | None = None
@@ -181,7 +179,7 @@ def _babble_tracks(workspace: Workspace, rng: random.Random) -> list[Audio]:
     return tracks
 
 
-def _render_chunk(windows: list[_Window]) -> NDArray[np.int16]:
+def _render_chunk(windows: tuple[_Window, ...]) -> NDArray[np.int16]:
     rendered = np.empty((len(windows), WINDOW_SAMPLES), dtype=np.int16)
     for index, window in enumerate(windows):
         rendered[index] = _render(window)

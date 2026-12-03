@@ -4,6 +4,7 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -14,7 +15,7 @@ from .recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
 
 logger = logging.getLogger(__name__)
 
-type Features = NDArray[np.floating]
+type _Features = NDArray[np.floating]
 
 _EVAL_EVERY = 1000
 _MINE_EVERY = 2000
@@ -67,22 +68,34 @@ class Evaluation:
     false_positives_per_hour: float
 
 
+class _Batch(NamedTuple):
+    features: torch.Tensor
+    labels: torch.Tensor
+
+
+class _Rank(NamedTuple):
+    """Checkpoints within the false-activation budget first, then by score."""
+
+    within_budget: float
+    score: float
+
+
 class _Sampler:
     """Draws batches with a fixed share per source from memory-mapped sets."""
 
     def __init__(
         self,
-        sources: dict[str, tuple[Features, float, int]],
+        sources: dict[str, tuple[_Features, float, int]],
         rng: np.random.Generator,
     ) -> None:
         self._sources = sources
         self._rng = rng
 
-    def replace(self, name: str, features: Features) -> None:
+    def replace(self, name: str, features: _Features) -> None:
         _, share, label = self._sources[name]
         self._sources[name] = (features, share, label)
 
-    def batch(self, batch_size: int) -> tuple[torch.Tensor, torch.Tensor]:
+    def batch(self, batch_size: int) -> _Batch:
         sources = [source for source in self._sources.values() if len(source[0])]
         total_share = sum(share for _, share, _ in sources)
         features, labels = [], []
@@ -91,10 +104,9 @@ class _Sampler:
             indexes = np.sort(self._rng.integers(0, len(source), count))
             features.append(np.asarray(source[indexes], dtype=np.float32))
             labels.append(np.full(count, label, dtype=np.float32))
-        return (
-            torch.from_numpy(np.concatenate(features)),
-            torch.from_numpy(np.concatenate(labels)),
-        )
+        feature_tensor = torch.from_numpy(np.concatenate(features))
+        label_tensor = torch.from_numpy(np.concatenate(labels))
+        return _Batch(feature_tensor, label_tensor)
 
 
 def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
@@ -103,9 +115,9 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
     rng = np.random.default_rng(seed)
     settings = recipe.training
     sets = _load_feature_sets(workspace.features)
-    acav: Features = np.load(workspace.acav_features, mmap_mode="r")
+    acav: _Features = np.load(workspace.acav_features, mmap_mode="r")
     validation = np.load(workspace.validation_features).astype(np.float32)
-    empty: Features = np.empty((0, FEATURE_FRAMES, FEATURE_DIM), np.float16)
+    empty: _Features = np.empty((0, FEATURE_FRAMES, FEATURE_DIM), np.float16)
 
     positives = _concat(sets, "positive_train", "recorded_positive_train")
     near_misses = _concat(sets, "adversarial_train", "recorded_negative_train")
@@ -140,7 +152,7 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
         pct_start=0.1,
     )
     history: list[Evaluation] = []
-    best_key: tuple[float, float] | None = None
+    best_key: _Rank | None = None
     best_state: dict[str, torch.Tensor] = {}
     mined = empty
 
@@ -155,7 +167,7 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
         weights = torch.where(labels > 0.5, 1.0, negative_weight)
         loss = nn.functional.binary_cross_entropy(scores, labels, weight=weights)
         optimizer.zero_grad()
-        loss.backward()  # type: ignore[no-untyped-call]
+        torch.autograd.backward(loss)
         optimizer.step()
         scheduler.step()
 
@@ -195,7 +207,9 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
     return workspace.model
 
 
-def export_onnx(model: WakeWordClassifier, path: Path) -> None:
+def export_onnx(  # smelt: ignore[VIS009] -- train() needs gigabytes of features
+    model: WakeWordClassifier, path: Path
+) -> None:
     """Export with input (batch, 16, 96), the shape openWakeWord feeds."""
     model.eval()
     example = torch.zeros(1, FEATURE_FRAMES, FEATURE_DIM)
@@ -214,10 +228,10 @@ def export_onnx(model: WakeWordClassifier, path: Path) -> None:
 @torch.no_grad()
 def _mine_hard_negatives(
     model: WakeWordClassifier,
-    acav: Features,
-    mined: Features,
+    acav: _Features,
+    mined: _Features,
     rng: np.random.Generator,
-) -> Features:
+) -> _Features:
     """Collect ACAV windows the model currently scores too high."""
     model.eval()
     size = min(_MINE_SAMPLE, len(acav))
@@ -231,9 +245,7 @@ def _mine_hard_negatives(
     return pool
 
 
-def _selection_key(
-    evaluation: Evaluation, target_fp_per_hour: float
-) -> tuple[float, float]:
+def _selection_key(evaluation: Evaluation, target_fp_per_hour: float) -> _Rank:
     """Prefer checkpoints within the false-activation budget, then recall."""
     recall = (
         evaluation.recorded_recall
@@ -241,15 +253,15 @@ def _selection_key(
         else evaluation.synthetic_recall
     )
     if evaluation.false_positives_per_hour <= target_fp_per_hour:
-        return (1.0, recall - evaluation.adversarial_false_accept_rate)
-    return (0.0, -evaluation.false_positives_per_hour)
+        return _Rank(1.0, recall - evaluation.adversarial_false_accept_rate)
+    return _Rank(0.0, -evaluation.false_positives_per_hour)
 
 
 @torch.no_grad()
 def _evaluate(
     model: WakeWordClassifier,
-    sets: dict[str, Features],
-    validation: Features,
+    sets: dict[str, _Features],
+    validation: _Features,
     step: int,
 ) -> Evaluation:
     model.eval()
@@ -272,7 +284,7 @@ def _evaluate(
     )
 
 
-def _false_positives_per_hour(model: WakeWordClassifier, stream: Features) -> float:
+def _false_positives_per_hour(model: WakeWordClassifier, stream: _Features) -> float:
     """Slide over ~11 h of continuous embeddings and count distinct activations."""
     windows = np.lib.stride_tricks.sliding_window_view(stream, FEATURE_FRAMES, axis=0)
     scores = _predict(model, windows.transpose(0, 2, 1))
@@ -287,7 +299,7 @@ def _false_positives_per_hour(model: WakeWordClassifier, stream: Features) -> fl
 
 
 def _predict(
-    model: WakeWordClassifier, features: Features, batch: int = 8192
+    model: WakeWordClassifier, features: _Features, batch: int = 8192
 ) -> NDArray[np.float32]:
     scores = []
     for start in range(0, len(features), batch):
@@ -313,11 +325,11 @@ def _log(evaluation: Evaluation, loss: float) -> None:
     )
 
 
-def _load_feature_sets(directory: Path) -> dict[str, Features]:
+def _load_feature_sets(directory: Path) -> dict[str, _Features]:
     return {path.stem: np.load(path) for path in sorted(directory.glob("*.npy"))}
 
 
-def _concat(sets: dict[str, Features], *names: str) -> Features:
+def _concat(sets: dict[str, _Features], *names: str) -> _Features:
     parts = [sets[name] for name in names if name in sets and len(sets[name])]
     if not parts:
         return np.empty((0, FEATURE_FRAMES, FEATURE_DIM), np.float16)

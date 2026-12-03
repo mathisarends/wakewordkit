@@ -1,3 +1,4 @@
+# smelt: ignore[TST012] -- drives a real microphone; checked by hand
 """Record your own wake-word takes, near-miss speech and room background."""
 
 import time
@@ -11,20 +12,6 @@ from numpy.typing import NDArray
 
 from .recipe import SAMPLE_RATE, Workspace
 
-_TAKE_SECONDS = 2.5
-_TIPS = (
-    "normal, close to the microphone",
-    "quietly",
-    "loudly, from across the room",
-    "fast",
-    "slowly",
-    "as a question",
-    "a bit bored or mumbled",
-    "from 2-3 meters away",
-    "while facing away from the microphone",
-    "cheerfully",
-)
-
 
 def record_positive(workspace: Workspace, takes: int, device: str | None) -> None:
     target = workspace.recordings / "positive"
@@ -35,7 +22,7 @@ def record_positive(workspace: Workspace, takes: int, device: str | None) -> Non
     for take in range(1, takes + 1):
         tip = _TIPS[(take - 1) % len(_TIPS)]
         print(f"\n[{take}/{takes}] ({tip})  get ready...", end="", flush=True)
-        time.sleep(0.8)
+        time.sleep(_COUNTDOWN_SECONDS)
         print("  Now!", flush=True)
         audio = _record(_TAKE_SECONDS, device)
         if float(np.max(np.abs(audio))) < 0.01:
@@ -64,6 +51,23 @@ def record_long(
     print("Done.")
 
 
+_TAKE_SECONDS = 2.5
+_COUNTDOWN_SECONDS = 0.8
+_PROGRESS_INTERVAL_SECONDS = 1.0
+_TIPS = (
+    "normal, close to the microphone",
+    "quietly",
+    "loudly, from across the room",
+    "fast",
+    "slowly",
+    "as a question",
+    "a bit bored or mumbled",
+    "from 2-3 meters away",
+    "while facing away from the microphone",
+    "cheerfully",
+)
+
+
 def _record(
     seconds: float, device: str | None, show_progress: bool = False
 ) -> NDArray[np.float32]:
@@ -76,7 +80,7 @@ def _record(
         start = time.monotonic()
         while (elapsed := time.monotonic() - start) < seconds:
             print(f"\r  {seconds - elapsed:5.0f}s left ", end="", flush=True)
-            time.sleep(1)
+            time.sleep(_PROGRESS_INTERVAL_SECONDS)
         print()
     sounddevice.wait()
     return np.asarray(audio[:, 0], dtype=np.float32)

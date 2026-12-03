@@ -5,11 +5,9 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from .. import MODEL_AUDIO_FORMAT, CustomWakeWord, WakeWordDetector
-from .recipe import SAMPLE_RATE
+from wakewordkit import MODEL_AUDIO_FORMAT, CustomWakeWord, WakeWordDetector
 
-# Report nearly every score; WakeWordDetector ignores scores of exactly 0.
-_REPORT_ALL = 1e-6
+from .recipe import SAMPLE_RATE
 
 
 def scoring_detector(model_path: Path) -> WakeWordDetector:
@@ -17,6 +15,10 @@ def scoring_detector(model_path: Path) -> WakeWordDetector:
     return WakeWordDetector(
         wake_word, threshold=_REPORT_ALL, cooldown=0.0, format=MODEL_AUDIO_FORMAT
     )
+
+
+# Report nearly every score; WakeWordDetector ignores scores of exactly 0.
+_REPORT_ALL = 1e-6
 
 
 def peak_score(detector: WakeWordDetector, audio: NDArray[np.float32]) -> float:

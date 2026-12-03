@@ -7,15 +7,6 @@ from tqdm import tqdm
 
 from .recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
 
-_PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
-_FEATURES_BASE = (
-    "https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main"
-)
-_ACAV_FILE = "openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
-_NPY_HEADER_BYTES = 128
-_ACAV_TOTAL_ROWS = 5_625_000
-_RIR_REPO = "davidscripka/MIT_environmental_impulse_responses"
-
 
 def download_all(recipe: Recipe, workspace: Workspace) -> None:
     with httpx.Client(follow_redirects=True, timeout=120) as http:
@@ -29,7 +20,19 @@ def download_all(recipe: Recipe, workspace: Workspace) -> None:
         _download_acav_prefix(http, workspace.acav_features, recipe.features.acav_rows)
 
 
-def npy_header(shape: tuple[int, ...], dtype: str) -> bytes:
+_PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+_FEATURES_BASE = (
+    "https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main"
+)
+_ACAV_FILE = "openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
+_NPY_HEADER_BYTES = 128
+_ACAV_TOTAL_ROWS = 5_625_000
+_RIR_REPO = "davidscripka/MIT_environmental_impulse_responses"
+
+
+def npy_header(  # smelt: ignore[VIS009] -- its caller downloads 17 GB
+    shape: tuple[int, ...], dtype: str
+) -> bytes:
     """A version 1.0 .npy header padded to the 128 bytes of the source file."""
     body = f"{{'descr': '{dtype}', 'fortran_order': False, 'shape': {shape}, }}"
     prefix = b"\x93NUMPY\x01\x00"

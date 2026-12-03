@@ -1,8 +1,10 @@
 """Training recipes and the on-disk layout shared by all pipeline steps."""
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 SAMPLE_RATE = 16_000
@@ -55,15 +57,15 @@ class Recipe:
     """Everything that defines one wake-word model, loaded from a YAML file."""
 
     name: str
-    positive: dict[str, tuple[str, ...]]
-    adversarial: dict[str, tuple[str, ...]]
-    sentences: dict[str, tuple[str, ...]]
+    positive: Mapping[str, tuple[str, ...]]
+    adversarial: Mapping[str, tuple[str, ...]]
+    sentences: Mapping[str, tuple[str, ...]]
     voices: tuple[VoiceSpec, ...]
     clips: ClipCounts
     features: FeatureSettings = field(default_factory=FeatureSettings)
     training: TrainingSettings = field(default_factory=TrainingSettings)
 
-    def phrases(self, kind: str) -> dict[str, tuple[str, ...]]:
+    def phrases(self, kind: str) -> Mapping[str, tuple[str, ...]]:
         match kind:
             case "positive":
                 return self.positive
@@ -151,10 +153,10 @@ def load_recipe(path: str | Path) -> Recipe:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError(f"Recipe {path} must be a mapping.")
-    return parse_recipe(raw)
+    return _parse_recipe(raw)
 
 
-def parse_recipe(raw: dict[str, Any]) -> Recipe:
+def _parse_recipe(raw: dict[str, Any]) -> Recipe:
     name = raw["name"]
     if not isinstance(name, str) or not name.isidentifier():
         raise ValueError("Recipe name must be a valid identifier, e.g. 'hey_cara'.")
@@ -180,8 +182,9 @@ def _speakers(recipe: Recipe, kind: str) -> list[VoiceSpec]:
     return [v for v in recipe.voices if kind in v.kinds and phrases.get(v.family)]
 
 
-def _phrases(raw: dict[str, list[str]]) -> dict[str, tuple[str, ...]]:
-    return {family: tuple(texts) for family, texts in raw.items()}
+def _phrases(raw: dict[str, list[str]]) -> Mapping[str, tuple[str, ...]]:
+    phrases = {family: tuple(texts) for family, texts in raw.items()}
+    return MappingProxyType(phrases)
 
 
 def _voice(raw: dict[str, Any]) -> VoiceSpec:

@@ -1,16 +1,14 @@
+# smelt: ignore[TST012] -- drives a real microphone; checked by hand
 """Try a trained model on the live microphone or on recorded files."""
 
 from pathlib import Path
 
 import sounddevice
 
-from .. import AudioFormat
+from wakewordkit import AudioFormat
+
 from .augment import load_audio
 from .scoring import peak_score, scoring_detector
-
-_BLOCK_SECONDS = 0.08
-_SHOW_FROM = 0.1
-_COOLDOWN_SECONDS = 1.5
 
 
 def listen(model_path: Path, threshold: float, device: str | None) -> None:
@@ -46,6 +44,11 @@ def listen(model_path: Path, threshold: float, device: str | None) -> None:
                         )
         except KeyboardInterrupt:
             print()
+
+
+_BLOCK_SECONDS = 0.08
+_SHOW_FROM = 0.1
+_COOLDOWN_SECONDS = 1.5
 
 
 def score_files(model_path: Path, paths: list[Path], threshold: float) -> None:

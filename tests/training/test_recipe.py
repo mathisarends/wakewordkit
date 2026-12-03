@@ -2,57 +2,61 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("yaml")
-
-from wakewordkit.training import load_recipe  # noqa: E402
-from wakewordkit.training.recipe import parse_recipe  # noqa: E402
+from wakewordkit.training import load_recipe
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "training" / "hey_cara.yaml"
 
-
-def _raw(**overrides):
-    raw = {
-        "name": "hey_test",
-        "positive": {"de": ["Hey Test"]},
-        "adversarial": {"de": ["Hey Text"]},
-        "sentences": {"de": ["Ein ganz normaler Satz."]},
-        "voices": [{"name": "de_DE-thorsten-medium", "family": "de"}],
-        "clips": {"positive": 10, "adversarial": 10, "sentences": 10},
-    }
-    raw.update(overrides)
-    return raw
+RECIPE = """
+name: {name}
+positive: {{de: [Hey Test]}}
+adversarial: {{de: [Hey Text]}}
+sentences: {{de: [Ein ganz normaler Satz.]}}
+voices: {voices}
+clips: {{positive: 10, adversarial: 10, sentences: 10}}
+"""
+VOICE = "[{name: de_DE-thorsten-medium, family: de}]"
 
 
-def test_example_recipe_loads():
+def test_example_recipe_keeps_babbling_voices_on_sentences():
     recipe = load_recipe(EXAMPLE)
 
-    assert recipe.name == "hey_cara"
     babbling = [voice for voice in recipe.voices if "mls" in voice.name]
-    assert babbling and all(voice.kinds == ("sentences",) for voice in babbling)
+    assert recipe.name == "hey_cara"
+    assert babbling
+    assert all(voice.kinds == ("sentences",) for voice in babbling)
 
 
-def test_voice_kinds_default_to_every_clip_kind():
-    recipe = parse_recipe(_raw())
+def test_voice_kinds_default_to_every_clip_kind(recipe_file):
+    recipe = load_recipe(recipe_file(RECIPE.format(name="hey_test", voices=VOICE)))
 
     assert recipe.voices[0].kinds == ("positive", "adversarial", "sentences")
 
 
-def test_rejects_recipe_without_a_wake_word_speaker():
-    voices = [
-        {"name": "de_DE-mls-medium", "family": "de", "kinds": ["sentences"]},
-    ]
+def test_phrases_are_read_only(recipe_file):
+    recipe = load_recipe(recipe_file(RECIPE.format(name="hey_test", voices=VOICE)))
+
+    with pytest.raises(TypeError):
+        recipe.positive["en"] = ("Hey Test",)
+
+
+def test_rejects_recipe_without_a_wake_word_speaker(recipe_file):
+    voices = "[{name: de_DE-mls-medium, family: de, kinds: [sentences]}]"
+    path = recipe_file(RECIPE.format(name="hey_test", voices=voices))
 
     with pytest.raises(ValueError, match="positive"):
-        parse_recipe(_raw(voices=voices))
+        load_recipe(path)
 
 
-def test_rejects_unknown_clip_kind():
-    voices = [{"name": "v", "family": "de", "kinds": ["positives"]}]
+def test_rejects_unknown_clip_kind(recipe_file):
+    voices = "[{name: v, family: de, kinds: [positives]}]"
+    path = recipe_file(RECIPE.format(name="hey_test", voices=voices))
 
     with pytest.raises(ValueError, match="Unknown clip kinds"):
-        parse_recipe(_raw(voices=voices))
+        load_recipe(path)
 
 
-def test_name_must_work_as_file_name_and_label():
+def test_name_must_work_as_file_name_and_label(recipe_file):
+    path = recipe_file(RECIPE.format(name="'hey cara'", voices=VOICE))
+
     with pytest.raises(ValueError, match="identifier"):
-        parse_recipe(_raw(name="hey cara"))
+        load_recipe(path)

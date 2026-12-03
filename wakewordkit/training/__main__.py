@@ -11,7 +11,9 @@ from .recipe import Recipe, Workspace, default_workdir, load_recipe
 _PIPELINE = ("download", "synthesize", "features", "train")
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None,
+) -> None:  # smelt: ignore[VIS001] -- console-script entry point wakewordkit-train
     parser = _parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -54,7 +56,9 @@ def main(argv: list[str] | None = None) -> None:
         case "phrases":
             from .phrases import check_phrases
 
-            check_phrases(recipe, workspace, model, args.threshold, args.takes)
+            check_phrases(
+                recipe, workspace, model, threshold=args.threshold, takes=args.takes
+            )
 
 
 def _run_step(step: str, recipe: Recipe, workspace: Workspace, workers: int) -> None:

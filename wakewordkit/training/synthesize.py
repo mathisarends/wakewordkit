@@ -56,7 +56,7 @@ def synthesize_all(
                 bar.update(done)
 
 
-def plan_jobs(
+def plan_jobs(  # smelt: ignore[VIS009] -- its caller needs downloaded voices
     recipe: Recipe, workspace: Workspace, speakers: dict[str, int], seed: int = 0
 ) -> list[SynthesisJob]:
     """One job per missing clip; the first `test_fraction` of each kind is test."""
@@ -127,11 +127,13 @@ def synthesize_clip(
     chunks = [chunk.audio_float_array for chunk in voice.synthesize(text, config)]
     if not chunks:
         return None
-    audio = to_model_rate(np.concatenate(chunks), voice.config.sample_rate)
+    audio = _to_model_rate(np.concatenate(chunks), voice.config.sample_rate)
     return _trim_silence(audio)
 
 
-def to_model_rate(audio: NDArray[np.floating], sample_rate: int) -> NDArray[np.float32]:
+def _to_model_rate(
+    audio: NDArray[np.floating], sample_rate: int
+) -> NDArray[np.float32]:
     if sample_rate == SAMPLE_RATE:
         return audio.astype(np.float32)
     divisor = int(np.gcd(sample_rate, SAMPLE_RATE))
