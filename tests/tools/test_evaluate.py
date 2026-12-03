@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 SPEC = importlib.util.spec_from_file_location(
-    "evaluate", Path(__file__).resolve().parents[1] / "tools" / "evaluate.py"
+    "evaluate", Path(__file__).resolve().parents[2] / "tools" / "evaluate.py"
 )
 evaluation = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(evaluation)
@@ -55,7 +55,7 @@ def make_manifest(tmp_path, negative=True, activations=None):
 
 
 def test_evaluation_reports_misses_without_inventing_negative_exposure(
-    fake_model, tmp_path
+    openwakeword, tmp_path
 ):
     path = make_manifest(tmp_path, False, [{"name": "alexa", "end_seconds": 0.8}])
     report = evaluation.evaluate(path, words=["alexa"])
@@ -74,7 +74,7 @@ def test_evaluation_runs_real_inference_on_negative_smoke_audio(tmp_path):
     assert report["metrics"]["audio_seconds"] == 16007 / 16000
 
 
-def test_inconsistent_annotations_are_rejected(fake_model, tmp_path):
+def test_inconsistent_annotations_are_rejected(openwakeword, tmp_path):
     manifest = make_manifest(tmp_path, True, [{"name": "alexa", "end_seconds": 0.8}])
     with pytest.raises(ValueError, match="Recording"):
         evaluation.evaluate(manifest, words=["alexa"])

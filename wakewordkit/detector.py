@@ -12,8 +12,6 @@ from .audio import AudioFormat, AudioFrame
 from .models import WakeWordSpec, select_models
 from .stream import Detection, Stream
 
-__all__ = ["Detection", "WakeWordDetector", "WakeWordSpec"]
-
 
 class WakeWordDetector:
     """One instance processes one ordered stream; overlapping calls are rejected."""
@@ -63,7 +61,8 @@ class WakeWordDetector:
         self, frame: AudioFrame, *, format: AudioFormat | None = None
     ) -> Detection | None:
         """Return the first detection, deferring cancellation of accepted work."""
-        return _first(await self.process_all(frame, format=format))
+        detections = await self.process_all(frame, format=format)
+        return _first(detections)
 
     async def process_all(
         self, frame: AudioFrame, *, format: AudioFormat | None = None

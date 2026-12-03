@@ -1,4 +1,14 @@
 repos:
+  - repo: local
+    hooks:
+      - id: smelt-staged
+        name: smelt
+        entry: uv run smelt check --staged --fail-on warning
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:

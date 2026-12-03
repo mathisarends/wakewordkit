@@ -34,6 +34,9 @@ jobs:
       - name: Format check
         run: uv run ruff format --check .
 
+      - name: Style guide (smelt)
+        run: uv run smelt check --fail-on warning --format concise
+
       - name: Test
         run: uv run pytest
 

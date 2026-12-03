@@ -1,0 +1,127 @@
+# WakewordKit's style guide as checks. Rule details: `uv run smelt explain <rule>`.
+# Run: uv run smelt check --fail-on warning
+version: 2
+
+project:
+  source_roots: [.]
+  root_packages: [wakewordkit]
+  test_roots: [tests]
+  exclude:
+    - path: examples/**
+      reason: Runnable scripts for users, written like code of another project.
+    - path: tools/**
+      reason: Benchmark, evaluation and wheel-smoke scripts; development tooling.
+
+architecture:
+  # Modules depend in one direction only: detector -> stream -> (audio, backend).
+  layers:
+    # Value types and model selection; importing them must not load inference.
+    values:
+      modules: [wakewordkit.audio, wakewordkit.models]
+      third_party: {default: deny, allow: [numpy, soxr]}
+    # The version-pinned openWakeWord boundary.
+    backend:
+      modules: [wakewordkit.backend]
+      third_party: {default: deny, allow: [numpy, openwakeword]}
+    stream:
+      modules: [wakewordkit.stream]
+      may_depend_on: [values, backend]
+      third_party: {default: deny, allow: [numpy]}
+    detector:
+      modules: [wakewordkit.detector]
+      may_depend_on: [values, stream]
+      third_party: {default: deny, allow: [numpy]}
+    facade:
+      modules: [wakewordkit]
+      may_depend_on: [values, stream, detector]
+      third_party: {default: deny}
+  import_graph:
+    cycles: [modules]
+
+style:
+  private_modules: forbid
+  reexports: all
+  future_annotations: when-needed
+  forbidden_names: [utils, helpers, util, helper, common, misc]
+  forbidden_class_affixes: [Base, Abstract, Impl]
+  str_enum_values: explicit
+  dataclass_options: [frozen, slots]
+  imports: {style: relative, max_relative_level: 1}
+
+tests:
+  layout: mirror
+  mirror_exclude:
+    # Real openWakeWord inference across the whole pipeline, marked `integration`.
+    - tests/integration/**
+    # Tests of the scripts in examples/ and tools/, which are not part of the package.
+    - tests/examples/**
+    - tests/tools/**
+  assertion_helpers:
+    - numpy.testing.assert_array_equal
+    - numpy.testing.assert_allclose
+
+rules:
+  # architecture
+  architecture/layer-boundary: error
+  architecture/forbidden-third-party-import: error
+  architecture/import-cycle: error
+  architecture/uncovered-source: error
+  architecture/unclassified-module: warning
+  architecture/shared-imports-feature: error
+  # imports
+  imports/forbidden-import-style: error
+  imports/prefer-package-import: warning
+  # layout
+  layout/forbidden-module-name: error
+  layout/forbidden-private-module: error
+  layout/definition-order: warning
+  layout/misplaced-private-constant: warning
+  layout/redundant-comment: warning
+  # visibility
+  visibility/misplaced-dunder-all: error
+  visibility/reexport-convention: error
+  visibility/internal-public-member: warning
+  visibility/internal-public-module-symbol: warning
+  visibility/internal-public-attribute: warning
+  visibility/foreign-private-access: warning
+  visibility/test-only-public-function: warning
+  visibility/test-only-public-attribute: warning
+  # modeling
+  modeling/forbidden-class-affix: error
+  modeling/prefer-error-name: error
+  modeling/missing-dataclass-option: warning
+  modeling/mutable-field-in-frozen-dataclass: warning
+  modeling/implicit-duration-unit: warning
+  modeling/str-enum-value-convention: warning
+  # typing
+  typing/forbidden-future-annotations: error
+  typing/redundant-future-annotations: warning
+  typing/implicit-optional-default: warning
+  typing/anonymous-tuple-type: warning
+  typing/prefer-inline-type-parameters: warning
+  # complexity
+  complexity/excess-positional-parameters: warning
+  complexity/duplicate-function: warning
+  complexity/forbidden-nested-conditional: warning
+  complexity/inline-call-argument: warning
+  # idioms
+  idioms/bundled-instance-assignment: error
+  idioms/missing-broad-except-reason: warning
+  idioms/duplicate-narrowing-assert: warning
+  # tests
+  tests/misplaced-test: error
+  tests/missing-mirror-test: warning
+  tests/private-access: error
+  tests/string-patch-target: error
+  tests/excess-patches: {severity: error, max: 3}
+  tests/missing-outcome-check: warning
+  tests/vacuous-assertion: warning
+  tests/unbounded-wait: warning
+  tests/nondeterministic-data: warning
+  tests/missing-skip-reason: warning
+  tests/independent-case-loop: warning
+  tests/parameter-dependent-branch: warning
+  tests/duplicate-test-double: warning
+  tests/duplicate-fixture-name: warning
+  # meta
+  meta/missing-tool-suppression-reason: warning

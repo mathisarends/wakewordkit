@@ -6,8 +6,6 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-__all__ = ["MODEL_AUDIO_FORMAT", "AudioFormat", "AudioFrame", "SampleFormat"]
-
 type SampleFormat = Literal["pcm_s16le", "pcm_f32le"]
 type AudioFrame = (
     bytes | bytearray | memoryview | NDArray[np.int16] | NDArray[np.float32]
@@ -42,7 +40,7 @@ class AudioFormat:
 MODEL_AUDIO_FORMAT = AudioFormat(16_000, 1, "pcm_s16le")
 
 
-def decode(frame: AudioFrame, format: AudioFormat) -> NDArray[Any]:
+def _decode(frame: AudioFrame, format: AudioFormat) -> NDArray[Any]:
     """Validate a frame and view it as (samples, channels) without converting it."""
     dtype = np.dtype("<i2" if format.sample_format == "pcm_s16le" else "<f4")
     if isinstance(frame, bytes | bytearray | memoryview):
@@ -96,7 +94,7 @@ class Normalizer:
             )
 
     def feed(self, frame: AudioFrame) -> NDArray[np.int16]:
-        array = decode(frame, self.format)
+        array = _decode(frame, self.format)
         if array.size == 0:
             return np.empty(0, dtype=np.int16)
         if self.format == MODEL_AUDIO_FORMAT:

@@ -20,18 +20,19 @@ class Backend:
     """
 
     def __init__(self, models: Mapping[Path, str], vad_threshold: float) -> None:
-        self.model = create_model([str(path) for path in models], vad_threshold)
+        paths = [str(path) for path in models]
+        self._model = _create_model(paths, vad_threshold)
         self._labels = {path.stem: label for path, label in models.items()}
 
     def predict(self, block: NDArray[np.int16]) -> dict[str, float]:
-        scores = self.model.predict(block)
+        scores = self._model.predict(block)
         unknown = scores.keys() - self._labels.keys()
         if unknown:
             raise ValueError(f"Backend returned unsupported model labels: {unknown}.")
         return {self._labels[stem]: float(score) for stem, score in scores.items()}
 
 
-def create_model(wakeword_model_paths: list[str], vad_threshold: float) -> Model:
+def _create_model(wakeword_model_paths: list[str], vad_threshold: float) -> Model:
     from openwakeword.model import Model as OpenWakeWordModel
 
     try:

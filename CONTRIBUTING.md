@@ -16,6 +16,7 @@ CI runs these on Linux and Windows with Python 3.12, 3.13 and 3.14:
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+uv run smelt check --fail-on warning
 uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
@@ -44,9 +45,20 @@ never cleared: `reset()` builds a new one and swaps it in, so a failed model loa
 leaves the previous stream intact. Add per-stream state to `Stream`, and state
 that survives a reset to the detector.
 
+`smelt.yml` turns this into checks: the layers above, plain module names (no
+`_module.py`, `__all__` only in `__init__.py`) and the test layout below. Run
+`uv run smelt explain <rule>` for any finding.
+
 ## Tests and contracts
 
-Unit tests use a fake backend that requires real 1,280-sample model blocks.
+Tests mirror the package: `tests/test_<module>.py` tests `wakewordkit/<module>.py`,
+and `tests/test_wakewordkit.py` the package facade. Behaviour across the whole
+pipeline lives in `tests/integration/`, tests of the scripts in `tests/examples/`
+and `tests/tools/`. Tests use public names only; they observe the backend through
+the `openwakeword` fixture, which replaces `openwakeword.model.Model` and records
+every model it loads.
+
+Unit tests use that fake backend, which requires real 1,280-sample model blocks.
 `uv run pytest -m integration` runs real inference and checks frame partitioning,
 backend/VAD reset against fresh instances and model compatibility.
 `uv run pytest -m "not integration"` skips those integration tests.
