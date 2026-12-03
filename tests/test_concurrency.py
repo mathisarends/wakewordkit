@@ -13,15 +13,15 @@ KEY = WakeWord.ALEXA.path.stem
 def blocked_detector(fake_model):
     detector = WakeWordDetector("alexa", cooldown=0)
     entered, release = threading.Event(), threading.Event()
-    original = detector._model.predict
-    detector._model.scores = {KEY: 0.9}
+    original = detector._stream.backend.model.predict
+    detector._stream.backend.model.scores = {KEY: 0.9}
 
     def predict(audio):
         entered.set()
         assert release.wait(5), "test did not release inference"
         return original(audio)
 
-    detector._model.predict = predict
+    detector._stream.backend.model.predict = predict
     return detector, entered, release
 
 
@@ -65,8 +65,8 @@ def test_cancel_before_admission_does_not_consume_audio(fake_model):
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        assert not detector._model.inputs
-        assert detector._samples_processed == 0
+        assert not detector._stream.backend.model.inputs
+        assert detector._stream._clock == 0
 
     asyncio.run(run())
 
@@ -89,7 +89,7 @@ def test_async_owns_snapshot_of_mutable_input(fake_model, kind):
             release.set()
         await task
         np.testing.assert_array_equal(
-            detector._model.inputs[0], np.ones(1280, np.int16)
+            detector._stream.backend.model.inputs[0], np.ones(1280, np.int16)
         )
 
     asyncio.run(run())
@@ -103,7 +103,7 @@ def test_cancellation_preserves_backend_errors_and_releases_operation_lock(fake_
         assert release.wait(5)
         raise ValueError("inference failed")
 
-    detector._model.predict = fail
+    detector._stream.backend.model.predict = fail
 
     async def run():
         task = asyncio.create_task(detector.process(BLOCK))
@@ -121,14 +121,14 @@ def test_cancellation_preserves_backend_errors_and_releases_operation_lock(fake_
 def test_reset_failure_preserves_previous_stream(fake_model, monkeypatch):
     detector = WakeWordDetector("alexa")
     detector.process_sync(np.ones(17, np.int16))
-    model = detector._model
+    model = detector._stream.backend.model
 
-    def fail():
+    def fail(*args):
         raise ValueError("model load failed")
 
-    monkeypatch.setattr(detector, "_new_model", fail)
+    monkeypatch.setattr("wakewordkit._backend.create_model", fail)
     with pytest.raises(ValueError, match="load failed"):
         detector.reset()
-    assert detector._model is model
+    assert detector._stream.backend.model is model
     detector.process_sync(np.zeros(1280 - 17, np.int16))
-    assert detector._model.inputs[0][:17].sum() == 17
+    assert detector._stream.backend.model.inputs[0][:17].sum() == 17

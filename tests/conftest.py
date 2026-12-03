@@ -23,5 +23,5 @@ class FakeModel:
 
 @pytest.fixture
 def fake_model(monkeypatch):
-    monkeypatch.setattr("wakewordkit.detector.create_model", FakeModel)
+    monkeypatch.setattr("wakewordkit._backend.create_model", FakeModel)
     return FakeModel

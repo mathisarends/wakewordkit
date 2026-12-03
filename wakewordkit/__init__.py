@@ -1,6 +1,6 @@
 from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame, SampleFormat
-from .detector import Detection, WakeWordDetector, WakeWordSpec
-from .models import CustomWakeWord, WakeWord
+from .detector import Detection, WakeWordDetector
+from .models import CustomWakeWord, WakeWord, WakeWordSpec
 
 __version__ = "0.6.0"
 

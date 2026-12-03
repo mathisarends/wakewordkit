@@ -8,7 +8,7 @@ from numpy.typing import NDArray
 from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame
 
 
-def _decode_frame(frame: AudioFrame, format: AudioFormat) -> NDArray[Any]:
+def decode(frame: AudioFrame, format: AudioFormat) -> NDArray[Any]:
     dtype = np.dtype("<i2" if format.sample_format == "pcm_s16le" else "<f4")
     if isinstance(frame, bytes | bytearray | memoryview):
         view = memoryview(frame)
@@ -40,11 +40,11 @@ def _decode_frame(frame: AudioFrame, format: AudioFormat) -> NDArray[Any]:
     return array
 
 
-def _pcm16(samples: NDArray[Any]) -> NDArray[np.int16]:
+def _to_pcm16(samples: NDArray[Any]) -> NDArray[np.int16]:
     return np.clip(np.rint(samples * 32768.0), -32768, 32767).astype(np.int16)
 
 
-class _StreamingNormalizer:
+class Normalizer:
     """SoXR retains filter history, phase and delayed output across feed calls."""
 
     def __init__(self, format: AudioFormat) -> None:
@@ -58,7 +58,7 @@ class _StreamingNormalizer:
             )
 
     def feed(self, frame: AudioFrame) -> NDArray[np.int16]:
-        array = _decode_frame(frame, self.format)
+        array = decode(frame, self.format)
         if array.size == 0:
             return np.empty(0, dtype=np.int16)
         if self.format == MODEL_AUDIO_FORMAT:
@@ -69,11 +69,11 @@ class _StreamingNormalizer:
             mono /= 32768.0
         if self._resampler is not None:
             mono = self._resampler.resample_chunk(mono)
-        return _pcm16(mono)
+        return _to_pcm16(mono)
 
     def finish(self) -> NDArray[np.int16]:
         if self._resampler is None:
             return np.empty(0, dtype=np.int16)
-        return _pcm16(
+        return _to_pcm16(
             self._resampler.resample_chunk(np.empty(0, dtype=np.float64), last=True)
         )

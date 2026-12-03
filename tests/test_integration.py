@@ -12,10 +12,10 @@ def test_real_inference_accepts_20ms_frames_and_retains_remainders():
     detector = WakeWordDetector("alexa")
     for _ in range(15):
         assert detector.process_sync(np.zeros(320, np.int16)) is None
-    assert len(detector._model.preprocessor.raw_data_buffer) == 3840
-    assert detector._pending.size == 960
+    assert len(detector._stream.backend.model.preprocessor.raw_data_buffer) == 3840
+    assert detector._stream._pending.size == 960
     detector.finish_sync()
-    assert len(detector._model.preprocessor.raw_data_buffer) == 5120
+    assert len(detector._stream.backend.model.preprocessor.raw_data_buffer) == 5120
 
 
 @pytest.mark.parametrize("rate", [8000, 16000, 48000])
@@ -31,10 +31,13 @@ def test_real_backend_state_is_independent_of_input_chunking(rate):
     assert tuple(actual) == expected
     for name in ("melspectrogram_buffer", "feature_buffer"):
         np.testing.assert_array_equal(
-            getattr(split._model.preprocessor, name),
-            getattr(whole._model.preprocessor, name),
+            getattr(split._stream.backend.model.preprocessor, name),
+            getattr(whole._stream.backend.model.preprocessor, name),
         )
-    assert split._model.prediction_buffer == whole._model.prediction_buffer
+    assert (
+        split._stream.backend.model.prediction_buffer
+        == whole._stream.backend.model.prediction_buffer
+    )
 
 
 def test_real_reset_matches_fresh_instance_including_vad():
@@ -45,17 +48,18 @@ def test_real_reset_matches_fresh_instance_including_vad():
     fresh = WakeWordDetector("alexa", vad_threshold=0.5)
     for name in ("raw_data_buffer", "melspectrogram_buffer", "feature_buffer"):
         np.testing.assert_array_equal(
-            getattr(detector._model.preprocessor, name),
-            getattr(fresh._model.preprocessor, name),
+            getattr(detector._stream.backend.model.preprocessor, name),
+            getattr(fresh._stream.backend.model.preprocessor, name),
         )
     for name in ("_h", "_c", "prediction_buffer"):
         np.testing.assert_array_equal(
-            getattr(detector._model.vad, name), getattr(fresh._model.vad, name)
+            getattr(detector._stream.backend.model.vad, name),
+            getattr(fresh._stream.backend.model.vad, name),
         )
     assert detector.process_all_sync(source) == fresh.process_all_sync(source)
     np.testing.assert_array_equal(
-        detector._model.preprocessor.feature_buffer,
-        fresh._model.preprocessor.feature_buffer,
+        detector._stream.backend.model.preprocessor.feature_buffer,
+        fresh._stream.backend.model.preprocessor.feature_buffer,
     )
 
 
