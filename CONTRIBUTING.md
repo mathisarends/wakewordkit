@@ -7,6 +7,7 @@ WakewordKit uses [uv](https://docs.astral.sh/uv/) and supports Python 3.12+.
 ```bash
 uv sync --locked --dev
 uv sync --locked --dev --extra examples  # optional hardware/provider examples
+uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 ```
 
 ## Checks
@@ -21,6 +22,17 @@ uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
 ```
+
+The trainer (`wakewordkit.training`) needs the `train` extra, so CI checks it in a
+separate job:
+
+```bash
+uv run mypy --config-file mypy-training.ini
+uv run pytest tests/training
+```
+
+Without the extra, `tests/training` is skipped and the core `mypy` run
+excludes the trainer.
 
 Use `uv run ruff format .` to apply formatting. Ruff is pinned to the same version
 in the dev group and pre-commit hooks. Optionally run `uvx pre-commit install`.

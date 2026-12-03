@@ -153,6 +153,24 @@ recognition quality. Custom names must be non-empty without surrounding
 whitespace; model loading and compatibility failures are reported explicitly.
 Backend initialization warnings remain visible.
 
+## Training custom wake words
+
+The optional `train` extra builds custom models from synthetic speech on a CPU,
+with your own recordings mixed in when you have them:
+
+```bash
+pip install "wakewordkit[train]"
+wakewordkit-train run examples/training/hey_cara.yaml --output hey_cara.onnx
+wakewordkit-train listen examples/training/hey_cara.yaml  # live microphone test
+```
+
+A YAML recipe names the phrase, near misses that must not fire, everyday
+sentences and the [Piper](https://github.com/OHF-Voice/piper1-gpl) voices that
+speak them. See [docs/TRAINING.md](docs/TRAINING.md) for the pipeline, recipe
+fields, recordings and how to read the results. The voices, impulse responses
+and negative features it downloads have their own licenses, which also bind
+the models trained from them; check each dataset and voice model card.
+
 ## Examples
 
 ```bash

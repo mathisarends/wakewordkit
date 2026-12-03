@@ -22,11 +22,27 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Training custom wake words: wakewordkit-train (see docs/TRAINING.md).
+train = [
+    "httpx>=0.27",
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "piper-tts>=1.9",
+    "pyyaml>=6.0",
+    "scipy>=1.13",
+    "sounddevice>=0.5",
+    "soundfile>=0.12",
+    "torch>=2.5",
+    "tqdm>=4.66",
+]
 examples = [
     "openai>=2.46.0,<4",
     "python-dotenv>=1.1.0",
     "sounddevice>=0.5.5",
 ]
+
+[project.scripts]
+wakewordkit-train = "wakewordkit.training.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -66,10 +82,22 @@ dev = [
     "smelt-cli==0.22.0",
 ]
 
+# The trainer only needs a CPU; avoid multi-GB CUDA wheels in dev and CI.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
 files = ["wakewordkit", "tests/typing/consumer.py"]
+# The trainer needs the train extra; CI type-checks it in a separate job with
+# `mypy --config-file mypy-training.ini`.
+exclude = ["^wakewordkit/training/"]
 
 [[tool.mypy.overrides]]
 module = ["openwakeword.*", "soxr"]
