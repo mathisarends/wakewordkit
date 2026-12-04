@@ -1,5 +1,6 @@
-"""Build and test the wheel in an isolated, non-editable environment."""
+"""Build and test the wheel outside the source tree."""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -10,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--use-current-env",
+        action="store_true",
+        help="Install into the current disposable environment with ONNX Runtime.",
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="wakewordkit-wheel-") as directory:
         work = Path(directory)
         subprocess.run(
@@ -17,13 +25,15 @@ def main() -> None:
             cwd=ROOT,
             check=True,
         )
-        environment = work / "env"
-        subprocess.run(
-            ["uv", "venv", "--python", sys.executable, str(environment)], check=True
-        )
-        python = environment / (
-            "Scripts/python.exe" if os.name == "nt" else "bin/python"
-        )
+        python = Path(sys.executable)
+        if not args.use_current_env:
+            environment = work / "env"
+            subprocess.run(
+                ["uv", "venv", "--python", str(python), str(environment)], check=True
+            )
+            python = environment / (
+                "Scripts/python.exe" if os.name == "nt" else "bin/python"
+            )
         wheel = next((work / "dist").glob("*.whl"))
         subprocess.run(
             ["uv", "pip", "install", "--python", str(python), str(wheel)], check=True

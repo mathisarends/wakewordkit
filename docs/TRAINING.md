@@ -8,6 +8,10 @@ pip install "wakewordkit[train]"
 wakewordkit-train run examples/training/hey_cara.yaml --output hey_cara.onnx
 ```
 
+For Python 3.15, use the [Micromamba setup](../CONTRIBUTING.md#checks) and sync
+with `--extra train`. Run the CLI with
+`micromamba run -n wakewordkit315 uv run --no-sync wakewordkit-train`.
+
 ```python
 from wakewordkit import CustomWakeWord, WakeWordDetector
 

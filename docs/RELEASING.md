@@ -35,8 +35,8 @@ is v0.4.0. Do not reuse either published version/tag.
    inference. Also install/build the sdist in a fresh environment before release;
    this checks that its packaging inputs are complete.
 
-5. Open the isolated release PR against main. Require the Linux/Windows,
-   Python 3.12/3.13/3.14 CI matrix to pass before merging. If main changes, rerun
+5. Open the isolated release PR against main. Require CI on Linux and Windows
+   with Python 3.12 through 3.15 to pass before merging. If main changes, rerun
    checks on the final release commit. Record the artifacts' SHA256 hashes.
 
 ## Publish after release approval

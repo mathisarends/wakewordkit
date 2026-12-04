@@ -46,6 +46,63 @@ jobs:
       - name: Build and test installed wheel
         run: uv run python tools/wheel_smoke.py
 
+  test-python-315:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # PyPI does not ship ONNX Runtime wheels for Python 3.15 yet.
+      - name: Install Python 3.15 and ONNX Runtime from conda-forge
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: wakewordkit315
+          create-args: >-
+            python=3.15
+            onnxruntime=1.31.1=*_cpu
+          init-shell: none
+          cache-downloads: true
+
+      - name: Create development environment
+        shell: bash
+        run: |
+          python_exe=$(micromamba run -n wakewordkit315 python -c "import sys; sys.stdout.write(sys.executable)")
+          micromamba run -n wakewordkit315 uv venv --system-site-packages --python "$python_exe"
+
+      - name: Install dependencies
+        run: micromamba run -n wakewordkit315 uv sync --locked --dev --no-install-package onnxruntime
+
+      - name: Install the train extra
+        if: runner.os == 'Linux'
+        run: micromamba run -n wakewordkit315 uv sync --locked --dev --extra train --no-install-package onnxruntime
+
+      - name: Lint, format and style
+        shell: bash
+        run: |
+          micromamba run -n wakewordkit315 uv run --no-sync ruff check .
+          micromamba run -n wakewordkit315 uv run --no-sync ruff format --check .
+          micromamba run -n wakewordkit315 uv run --no-sync smelt check --fail-on warning --format concise
+
+      - name: Test
+        run: micromamba run -n wakewordkit315 uv run --no-sync pytest
+
+      - name: Typecheck public API
+        run: micromamba run -n wakewordkit315 uv run --no-sync mypy
+
+      - name: Typecheck trainer
+        if: runner.os == 'Linux'
+        run: micromamba run -n wakewordkit315 uv run --no-sync mypy --config-file mypy-training.ini
+
+      - name: Build and test installed wheel
+        run: micromamba run -n wakewordkit315 python tools/wheel_smoke.py --use-current-env
+
   training:
     # The trainer is an optional extra with heavy dependencies (CPU torch,
     # Piper); check it once instead of on every matrix entry.

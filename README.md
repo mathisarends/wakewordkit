@@ -2,7 +2,7 @@
 
 Wake-word detection for PCM audio your application already captures, powered by
 [openWakeWord 0.4.0](https://github.com/dscripka/openWakeWord/tree/v0.4.0).
-Python 3.12+.
+Supports CPython 3.12 through 3.15.
 
 <details open>
 <summary>Audio pipeline</summary>
@@ -31,8 +31,20 @@ only answers one question: did someone just say the wake word?
 
 ## Install
 
+Install from PyPI on Python 3.12 through 3.14.
+
 ```bash
 pip install wakewordkit
+```
+
+For Python 3.15, install the CPU build of ONNX Runtime from
+[conda-forge](https://anaconda.org/conda-forge/onnxruntime), which has Python
+3.15 builds for Linux, Windows x64, and Apple Silicon. Install WakewordKit from
+a checkout of this repository.
+
+```bash
+conda create -n wakewordkit315 -c conda-forge --override-channels python=3.15 "onnxruntime=*=*_cpu" pip
+conda run -n wakewordkit315 python -m pip install .
 ```
 
 The bundled models ship with the pinned openWakeWord wheel. Nothing is
