@@ -50,7 +50,7 @@ load models synchronously, so keep them out of latency-sensitive loops.
 ```python
 from wakewordkit import CustomWakeWord, WakeWord, WakeWordDetector
 
-WakeWordDetector()                                    # all bundled models
+WakeWordDetector()  # all bundled models
 WakeWordDetector("hey_jarvis")
 WakeWordDetector(WakeWord.ALEXA, WakeWord.HEY_MYCROFT)
 WakeWordDetector(CustomWakeWord("hey_computer", "models/hey_computer.onnx"))
