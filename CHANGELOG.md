@@ -66,7 +66,8 @@ The release includes intentional contract changes from 0.5.0.
   and event-loop notification backlog at the callback boundary.
 - Add real-backend inference/state/reset tests, resampling-quality tests, strict
   public API typing, and isolated wheel installation checks. CI covers Python
-  3.12-3.14 on Linux and Windows.
+  3.12-3.15 on Linux and Windows. Python 3.15 uses the conda-forge CPU build of
+  ONNX Runtime.
 - Add reproducible latency/CPU/memory benchmarking and an annotated corpus
   evaluator. Recognition-quality claims still require representative recordings;
   the included engineering smoke benchmark does not establish those rates.

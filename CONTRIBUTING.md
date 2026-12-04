@@ -1,6 +1,7 @@
 # Contributing
 
-WakewordKit uses [uv](https://docs.astral.sh/uv/) and supports Python 3.12+.
+WakewordKit uses [uv](https://docs.astral.sh/uv/) and supports CPython 3.12
+through 3.15.
 
 ## Setup
 
@@ -12,7 +13,7 @@ uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 
 ## Checks
 
-CI runs these on Linux and Windows with Python 3.12, 3.13 and 3.14:
+CI runs these on Linux and Windows with Python 3.12 through 3.15:
 
 ```bash
 uv run ruff check .
@@ -23,8 +24,26 @@ uv run pytest
 uv run python tools/wheel_smoke.py
 ```
 
+For Python 3.15, start with a clean checkout and a [Micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)
+environment that supplies ONNX Runtime. Use Bash for these commands.
+
+```bash
+micromamba create -y -n wakewordkit315 -c conda-forge --override-channels python=3.15 "onnxruntime=1.31.1=*_cpu"
+python_exe=$(micromamba run -n wakewordkit315 python -c "import sys; sys.stdout.write(sys.executable)")
+micromamba run -n wakewordkit315 uv venv --system-site-packages --python "$python_exe"
+micromamba run -n wakewordkit315 uv sync --locked --dev --no-install-package onnxruntime
+micromamba run -n wakewordkit315 uv run --no-sync pytest
+micromamba run -n wakewordkit315 python tools/wheel_smoke.py --use-current-env
+```
+
+Add `--extra train` or `--extra examples` to the sync command for the optional
+dependencies. Run other checks with `micromamba run -n wakewordkit315 uv run
+--no-sync` to use the Conda environment's native libraries on Windows.
+If you install the pre-commit hooks, run `UV_NO_SYNC=1 micromamba run -n
+wakewordkit315 git commit` so the Smelt hook uses the existing environment.
+
 The trainer (`wakewordkit.training`) needs the `train` extra, so CI checks it in a
-separate job:
+separate job on Python 3.14 and also in the Linux Python 3.15 job:
 
 ```bash
 uv run mypy --config-file mypy-training.ini
@@ -78,10 +97,11 @@ backend/VAD reset against fresh instances and model compatibility.
 Resampling tests exercise the actual filter, passband and alias rejection.
 Concurrency/device tests use controlled worker barriers and mocked hardware.
 
-`tools/wheel_smoke.py` builds a wheel, installs it with its dependencies into a
-fresh temporary environment and runs inference outside the source tree. It
-checks model assets and package version consistency, then deletes the temporary
-environment. It requires uv and package-index access on first use.
+`tools/wheel_smoke.py` builds and installs a wheel and runs inference outside
+the source tree. It creates a temporary environment by default.
+`--use-current-env` installs the wheel in the disposable Python 3.15 Conda
+environment that supplies ONNX Runtime. The check needs uv and package-index
+access on first use.
 
 Strict mypy covers the package and a public API consumer. Update the consumer
 when changing public types. Preserve the single ordered stream contract and

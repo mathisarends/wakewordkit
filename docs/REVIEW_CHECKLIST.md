@@ -22,7 +22,7 @@ The recognition corpus limitation is tracked separately below.
 | 15 | Binary openWakeWord ONNX shape/type contract; corrupt, incompatible and multiclass models tested. |
 | 16 | Initialization warnings remain visible, with a regression test. |
 | 17 | MIT code license separated from upstream model/dependency licenses in README. |
-| 18 | Real inference, complete reset/VAD, chunk partitions, resampling quality and installed-wheel tests; CI on Linux/Windows, Python 3.12-3.14. |
+| 18 | Real inference, complete reset/VAD, chunk partitions, resampling quality and installed-wheel tests; CI on Linux/Windows, Python 3.12-3.15. |
 | 19 | Public `process_sync` / `process_all_sync`; async adapters; synchronous construction/reset documented. |
 | 20 | Native 16 kHz mono PCM16 direct path; exact samples and shared-memory unit test. |
 | 21 | Backend/SoXR lazy imports; public type import tested in a fresh process. |
