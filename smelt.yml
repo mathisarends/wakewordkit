@@ -35,6 +35,25 @@ architecture:
       modules: [wakewordkit]
       may_depend_on: [values, stream, detector]
       third_party: {default: deny}
+    # Optional trainer behind the `train` extra. It uses the public API only;
+    # nothing in the core imports it.
+    training:
+      modules: [wakewordkit.training]
+      may_depend_on: [facade]
+      third_party:
+        default: deny
+        allow:
+          - httpx
+          - numpy
+          - onnxruntime
+          - openwakeword
+          - piper_tts
+          - scipy
+          - sounddevice
+          - soundfile
+          - torch
+          - tqdm
+          - yaml
   import_graph:
     cycles: [modules]
 

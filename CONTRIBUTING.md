@@ -7,6 +7,7 @@ WakewordKit uses [uv](https://docs.astral.sh/uv/) and supports Python 3.12+.
 ```bash
 uv sync --locked --dev
 uv sync --locked --dev --extra examples  # optional hardware/provider examples
+uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 ```
 
 ## Checks
@@ -21,6 +22,17 @@ uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
 ```
+
+The trainer (`wakewordkit.training`) needs the `train` extra, so CI checks it in a
+separate job:
+
+```bash
+uv run mypy --config-file mypy-training.ini
+uv run pytest tests/training
+```
+
+Without the extra, `tests/training` is skipped and the core `mypy` run
+excludes the trainer.
 
 Use `uv run ruff format .` to apply formatting. Ruff is pinned to the same version
 in the dev group and pre-commit hooks. Optionally run `uvx pre-commit install`.
@@ -39,6 +51,7 @@ not from its modules. Modules depend on each other in one direction only,
 | `backend.py` | `Backend`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
 | `models.py` | `WakeWord`, `CustomWakeWord` and resolving a selection to unique model files. |
 | `audio.py` | `AudioFormat` and the PCM input types, plus `Normalizer`: validated decoding, downmixing and stateful resampling to 16 kHz mono PCM16. |
+| `training/` | Optional trainer (`train` extra, `wakewordkit-train`). Uses the public API only; nothing in the core imports it. See [docs/TRAINING.md](docs/TRAINING.md). |
 
 A `Stream` owns everything a reset must discard, including the backend. It is
 never cleared: `reset()` builds a new one and swaps it in, so a failed model load

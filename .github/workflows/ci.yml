@@ -45,3 +45,25 @@ jobs:
 
       - name: Build and test installed wheel
         run: uv run python tools/wheel_smoke.py
+
+  training:
+    # The trainer is an optional extra with heavy dependencies (CPU torch,
+    # Piper); check it once instead of on every matrix entry.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      - name: Install dependencies with the train extra
+        run: uv sync --locked --dev --extra train
+
+      - name: Typecheck trainer
+        run: uv run mypy --config-file mypy-training.ini
+
+      - name: Test trainer
+        run: uv run pytest tests/training

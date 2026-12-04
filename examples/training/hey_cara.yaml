@@ -1,0 +1,184 @@
+# Training recipe for the German wake word "Hey Cara".
+#   wakewordkit-train run examples/training/hey_cara.yaml --output hey_cara.onnx
+# See docs/TRAINING.md for every field. name becomes the model file name and
+# the detection label.
+name: hey_cara
+
+# The phrase the model should fire on, per voice family. Text inside [[ ]]
+# is raw IPA that bypasses espeak, so English voices say the German "Kara"
+# (long open a) instead of the English "Care-a".
+positive:
+  de:
+    - Hey Cara
+    - Hey Kara
+    - Hey, Cara!
+    - hey kara?
+    - He Kara
+    - "[[ hˈaɪ kˈaːra ]]"
+    - "[[ hˈaɪ kˈaːʁa ]]"
+  en:
+    - Hey Kahra
+    - Hey, Kahra!
+    - "[[ hˈeɪ kˈɑːɹə ]]"
+    - "[[ hˈeɪ kˈɑːɾə ]]"
+    - "[[ hˈaɪ kˈɑːɹa ]]"
+
+# Phrases that sound close to the wake word but must not trigger it.
+adversarial:
+  de:
+    - Hey Clara
+    - Hey Klara
+    - Hey Carla
+    - Hey Karl
+    - Hey Kai
+    - Hey Sarah
+    - Hey Laura
+    - Hey Tara
+    - Hey Mara
+    - Hey Lara
+    - Hey Karin
+    - Hey Kater
+    - Hey Papa
+    - Hey Mama
+    - Hey Anna
+    - Hey Hanna
+    - Hey du da
+    - Hey, gar nicht
+    - Hey, klar
+    - Hey, Karte
+    - Hey Kamera
+    - Hey Karre
+    - Hey Kasse
+    - Hey Kakao
+    - Hey Siri
+    - Hey Google
+    - Hey Jarvis
+    - Hey Mycroft
+    - Alexa
+    - Kamera
+    - Karaoke
+    - Karate
+    - Karamell
+    - Carrara
+    - Ey Mara
+    - He da
+    - Hey, sag mal
+    - Hey, warte mal
+    - Okay, klar
+    - Keine Ahnung
+  en:
+    - Hey Clara
+    - Hey Carla
+    - Hey Carol
+    - Hey Karen
+    - Hey Sarah
+    - Hey Tara
+    - Hey car
+    - Hey there
+    - Hey Kyra
+    - Hey Cora
+    - Hey Siri
+    - Hey Google
+    - Hey Jarvis
+    - Hey Mycroft
+    - Alexa
+    - Camera
+    - Karaoke
+    - Hey, come here
+    - Hey, cut it out
+    - Okay, sure
+
+# Everyday speech so the model sees lots of (mostly German) non-wake speech.
+sentences:
+  de:
+    - Kannst du bitte das Licht im Wohnzimmer ausmachen?
+    - Wie wird das Wetter morgen in Berlin?
+    - Ich habe heute keine Lust zu kochen.
+    - Stell einen Timer auf zehn Minuten.
+    - Wir treffen uns um halb acht am Bahnhof.
+    - Hast du die Karten für das Konzert schon gekauft?
+    - Das Paket kommt wahrscheinlich erst am Donnerstag.
+    - Mach mal die Musik ein bisschen leiser.
+    - Ich glaube, Cara hat das gestern schon erledigt.
+    - Kara und Klara waren zusammen in der Schule.
+    - Der Kaffee ist leider schon kalt.
+    - Hey, hast du meinen Schlüssel gesehen?
+    - Morgen früh muss ich zum Zahnarzt.
+    - Lass uns am Wochenende in die Berge fahren.
+    - Die Heizung im Bad funktioniert nicht richtig.
+    - Kannst du mir das Rezept für die Lasagne schicken?
+    - Ich bin gleich wieder da.
+    - Das war wirklich ein langer Tag heute.
+    - Wann fängt der Film eigentlich an?
+    - Hey Leute, das Essen ist fertig!
+    - Die Katze sitzt schon wieder auf dem Sofa.
+    - Wie spät ist es eigentlich gerade?
+    - Ich ruf dich später noch mal an.
+    - Hast du Lust auf einen Spaziergang?
+    - Der Zug hat wieder zwanzig Minuten Verspätung.
+    - Meine Schwester heißt Carla und wohnt in Hamburg.
+    - Kauf bitte noch Milch und Brot ein.
+    - Ich arbeite heute im Homeoffice.
+    - Das Spiel geht gleich in die Verlängerung.
+    - Gute Nacht, schlaf gut!
+  en:
+    - Can you turn off the lights in the kitchen?
+    - What's the weather going to be like tomorrow?
+    - I'll be home in about twenty minutes.
+    - Hey, did you see my phone anywhere?
+    - The meeting got moved to Thursday afternoon.
+    - Could you play some music in the living room?
+    - Cara and Clara went to the same school.
+    - Let's order pizza tonight.
+    - I think the car needs new tires.
+    - That was a really good movie.
+
+voices:
+  # name: Piper voice id; family: which phrase list it speaks; weight: share
+  # of generated clips. kinds limits a voice to some clip kinds: the MLS
+  # voices babble on short phrases (2-5 s of noise for "Hey Cara"), so they
+  # only speak sentences.
+  - {name: de_DE-thorsten_emotional-medium, family: de, weight: 1.5}
+  - {name: de_DE-thorsten-medium, family: de, weight: 0.7}
+  - {name: de_DE-kerstin-low, family: de, weight: 0.7}
+  - {name: de_DE-ramona-low, family: de, weight: 0.7}
+  - {name: de_DE-eva_k-x_low, family: de, weight: 0.7}
+  - {name: de_DE-karlsson-low, family: de, weight: 0.7}
+  - {name: de_DE-pavoque-low, family: de, weight: 0.7}
+  - {name: de_DE-mls-medium, family: de, weight: 3.0, kinds: [sentences]}
+  - {name: nl_NL-mls-medium, family: nl, weight: 1.0, kinds: [sentences]}
+  - {name: en_US-libritts_r-medium, family: en, weight: 3.0}
+  - {name: en_GB-vctk-medium, family: en, weight: 1.5}
+  - {name: en_US-l2arctic-medium, family: en, weight: 1.0}
+  - {name: en_US-arctic-medium, family: en, weight: 0.5}
+  - {name: en_GB-aru-medium, family: en, weight: 0.5}
+
+clips:
+  # Wake-word clips longer than this are TTS glitches and get regenerated.
+  max_positive_seconds: 1.6
+  positive: 20000
+  adversarial: 32000
+  sentences: 6000
+  test_fraction: 0.1
+
+features:
+  positive_rounds: 2
+  negative_rounds: 1
+  # Own recordings are scarce, so each one is augmented many times.
+  recording_rounds: 60
+  noise_windows: 4000
+  # Rows of the precomputed ACAV100M negative features to download
+  # (5.6M rows total, 3 KB each).
+  acav_rows: 1000000
+
+training:
+  steps: 20000
+  batch_size: 1024
+  learning_rate: 0.001
+  layer_dim: 128
+  # Negative loss weight ramps from 1 to this over the first half of training.
+  # openWakeWord's default is 1500; high values trade recall for fewer false
+  # activations.
+  max_negative_weight: 50
+  # Highest tolerated false activations per hour on the validation set.
+  target_false_positives_per_hour: 0.3
