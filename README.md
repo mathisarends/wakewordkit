@@ -4,9 +4,27 @@ Wake-word detection for PCM audio your application already captures, powered by
 [openWakeWord 0.4.0](https://github.com/dscripka/openWakeWord/tree/v0.4.0).
 Python 3.12+.
 
-```text
-PCM -> decode/downmix -> streaming resampler -> 80 ms blocks -> openWakeWord -> cooldown -> detections
+<details open>
+<summary>Audio pipeline</summary>
+
+```mermaid
+---
+config:
+  flowchart:
+    padding: 8
+    rankSpacing: 20
+    wrappingWidth: 180
+---
+flowchart TD
+    pcm["PCM audio"]
+    prepare["Decode and downmix<br/>Streaming resampler"]
+    infer["80 ms blocks<br/>openWakeWord"]
+    detections["Cooldown filter<br/>Wake-word detections"]
+
+    pcm --> prepare --> infer --> detections
 ```
+
+</details>
 
 Your application keeps capture, pre-roll, recording and STT routing. WakewordKit
 only answers one question: did someone just say the wake word?
