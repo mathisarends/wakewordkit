@@ -13,7 +13,7 @@ uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 
 ## Checks
 
-CI runs these on Linux and Windows with Python 3.12 through 3.15:
+CI runs these on Linux with Python 3.12 through 3.15 and on Windows with 3.12 and 3.15:
 
 ```bash
 uv run ruff check .
