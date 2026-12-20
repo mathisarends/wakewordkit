@@ -1,6 +1,4 @@
-# smelt: ignore[TST012] -- drives a real microphone; checked by hand
-"""Try a trained model on the live microphone or on recorded files."""
-
+from itertools import chain
 from pathlib import Path
 
 import sounddevice
@@ -10,9 +8,12 @@ from wakewordkit import AudioFormat
 from .augment import load_audio
 from .scoring import peak_score, scoring_detector
 
+_BLOCK_SECONDS = 0.08
+_SHOW_FROM = 0.1
+_COOLDOWN_SECONDS = 1.5
+
 
 def listen(model_path: Path, threshold: float, device: str | None) -> None:
-    """Stream the microphone at its native rate and print scores live."""
     device_id = _device(device)
     info = sounddevice.query_devices(device_id, "input")
     sample_rate = int(info["default_samplerate"])
@@ -46,19 +47,9 @@ def listen(model_path: Path, threshold: float, device: str | None) -> None:
             print()
 
 
-_BLOCK_SECONDS = 0.08
-_SHOW_FROM = 0.1
-_COOLDOWN_SECONDS = 1.5
-
-
 def score_files(model_path: Path, paths: list[Path], threshold: float) -> None:
-    """Peak score per wav file, for checking recordings or generated clips."""
     detector = scoring_detector(model_path)
-    files = [
-        file
-        for path in paths
-        for file in (sorted(path.rglob("*.wav")) if path.is_dir() else [path])
-    ]
+    files = list(chain.from_iterable(_wav_files(path) for path in paths))
     hits = 0
     for file in files:
         peak = peak_score(detector, load_audio(file))
@@ -71,6 +62,10 @@ def score_files(model_path: Path, paths: list[Path], threshold: float) -> None:
 
 def list_devices() -> None:
     print(sounddevice.query_devices())
+
+
+def _wav_files(path: Path) -> list[Path]:
+    return sorted(path.rglob("*.wav")) if path.is_dir() else [path]
 
 
 def _device(device: str | None) -> int | str | None:

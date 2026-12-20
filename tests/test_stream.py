@@ -1,7 +1,16 @@
 import numpy as np
 import pytest
 
-from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat, Detection, WakeWord
+from wakewordkit import (
+    MODEL_AUDIO_FORMAT,
+    AudioFormat,
+    AudioFrameError,
+    ConfigurationError,
+    Detection,
+    ModelError,
+    StreamError,
+    WakeWord,
+)
 from wakewordkit.stream import Stream
 
 BLOCK = np.zeros(1280, np.int16)
@@ -66,14 +75,14 @@ def test_format_cannot_change_within_a_stream(openwakeword):
     stream = open_stream()
     stream.feed(BLOCK)
 
-    with pytest.raises(ValueError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         stream.feed(BLOCK, AudioFormat(48_000, 1, "pcm_s16le"))
 
 
 def test_constructor_format_binds_the_stream(openwakeword):
     stream = open_stream(AudioFormat(48_000, 1, "pcm_s16le"))
 
-    with pytest.raises(ValueError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         stream.feed(BLOCK, MODEL_AUDIO_FORMAT)
 
 
@@ -81,13 +90,13 @@ def test_rejected_first_frame_does_not_bind_its_format(openwakeword):
     openwakeword.respond(alexa=0.9)
     stream = open_stream()
 
-    with pytest.raises(ValueError, match="shape"):
+    with pytest.raises(AudioFrameError, match="shape"):
         stream.feed(BLOCK, AudioFormat(16_000, 2, "pcm_s16le"))
     assert stream.feed(BLOCK) == (Detection("alexa", 0.9, 1280),)
 
 
 def test_format_must_be_an_audio_format(openwakeword):
-    with pytest.raises(TypeError, match="AudioFormat"):
+    with pytest.raises(ConfigurationError, match="AudioFormat"):
         open_stream().feed(BLOCK, (16_000, 1, "pcm_s16le"))
 
 
@@ -97,9 +106,9 @@ def test_finish_scores_the_padded_tail_and_closes(openwakeword):
 
     assert stream.feed(np.zeros(7, np.int16)) == ()
     assert stream.finish() == (Detection("alexa", 0.9, 7),)
-    with pytest.raises(RuntimeError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         stream.feed(BLOCK)
-    with pytest.raises(RuntimeError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         stream.finish()
 
 
@@ -107,7 +116,7 @@ def test_inference_failure_closes_the_stream(openwakeword):
     openwakeword.scores = {"unexpected": 0.9}
     stream = open_stream()
 
-    with pytest.raises(ValueError, match="labels"):
+    with pytest.raises(ModelError, match="labels"):
         stream.feed(BLOCK)
-    with pytest.raises(RuntimeError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         stream.feed(BLOCK)

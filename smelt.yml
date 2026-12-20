@@ -1,6 +1,7 @@
 # WakewordKit's style guide as checks. Rule details: `uv run smelt explain <rule>`.
-# Run: uv run smelt check --fail-on warning
-version: 2
+# Run: uv run smelt check --strict-coverage --fail-on warning
+version: 4
+extends: [pkg:house_policy/base.yml]
 
 project:
   source_roots: [.]
@@ -14,27 +15,31 @@ project:
 
 architecture:
   # Modules depend in one direction only: detector -> stream -> (audio, backend).
+  default_third_party: deny
   layers:
+    errors:
+      modules: [wakewordkit.errors]
     # Value types and model selection; importing them must not load inference.
     values:
       modules: [wakewordkit.audio, wakewordkit.models]
+      may_depend_on: [errors]
       third_party: {default: deny, allow: [numpy, soxr]}
     # The version-pinned openWakeWord boundary.
     backend:
       modules: [wakewordkit.backend]
+      may_depend_on: [errors]
       third_party: {default: deny, allow: [numpy, openwakeword]}
     stream:
       modules: [wakewordkit.stream]
-      may_depend_on: [values, backend]
+      may_depend_on: [errors, values, backend]
       third_party: {default: deny, allow: [numpy]}
     detector:
       modules: [wakewordkit.detector]
-      may_depend_on: [values, stream]
+      may_depend_on: [errors, values, stream]
       third_party: {default: deny, allow: [numpy]}
     facade:
       modules: [wakewordkit]
-      may_depend_on: [values, stream, detector]
-      third_party: {default: deny}
+      may_depend_on: [errors, values, stream, detector]
     # Optional trainer behind the `train` extra. It uses the public API only;
     # nothing in the core imports it.
     training:
@@ -54,18 +59,54 @@ architecture:
           - torch
           - tqdm
           - yaml
+  # Importing the public API must not load inference, and neither the public API
+  # nor `wakewordkit-train --help` may need the train extra.
+  optional_imports:
+    default_entries: [wakewordkit, wakewordkit.training.__main__]
+    extras:
+      inference:
+        imports: [openwakeword, soxr]
+      train:
+        imports:
+          [httpx, onnx, onnxruntime, piper_tts, scipy, sounddevice, soundfile, torch, tqdm, yaml]
+  # Only the named modules may import an integration.
+  importers:
+    httpx: {only: [wakewordkit.training.download]}
+    onnxruntime: {only: [wakewordkit.training.synthesize]}
+    openwakeword: {only: [wakewordkit.backend, wakewordkit.training.features]}
+    piper_tts: {only: [wakewordkit.training.phrases, wakewordkit.training.synthesize]}
+    sounddevice: {only: [wakewordkit.training.listen, wakewordkit.training.record]}
+    soxr: {only: [wakewordkit.audio]}
+    torch:
+      only:
+        - wakewordkit.training.classifier
+        - wakewordkit.training.evaluation
+        - wakewordkit.training.sampling
+        - wakewordkit.training.train
+    yaml: {only: [wakewordkit.training.recipe]}
   import_graph:
     cycles: [modules]
+  packages:
+    - match: [wakewordkit, wakewordkit.training]
+      public: ["."]
+      test_access: mirrored
+      min_imports_to_bundle: 2
+      min_importers_to_export: 2
 
 style:
-  private_modules: forbid
-  reexports: all
-  future_annotations: when-needed
-  forbidden_names: [utils, helpers, util, helper, common, misc]
-  forbidden_class_affixes: [Base, Abstract, Impl]
-  str_enum_values: explicit
-  dataclass_options: [frozen, slots]
   imports: {style: relative, max_relative_level: 1}
+  errors: {base: wakewordkit.errors.WakeWordKitError}
+  future_annotations: when-needed
+  private_modules: forbid
+  forbidden_names: [utils, util, helpers, helper, common, misc, shared, stuff]
+  forbidden_class_affixes: [Base, Abstract, Impl]
+  type_dispatch: {style: match, min_branches: 2}
+  dataclass_options: [frozen, slots]
+  str_enum_values: explicit
+  reexports: all
+  module_logger_name: logger
+  ordering: {constants_first: true}
+  file_naming: {yaml_extension: yml}
 
 tests:
   layout: mirror
@@ -79,68 +120,133 @@ tests:
     - numpy.testing.assert_array_equal
     - numpy.testing.assert_allclose
 
+ignore:
+  - rule: layout/file-name-convention
+    paths: [.pre-commit-config.yaml]
+    reason: pre-commit reads its configuration only from this file name.
+
 rules:
-  # architecture
-  architecture/layer-boundary: error
-  architecture/forbidden-third-party-import: error
+  api/deep-reexport: error
+  api/excess-package-import-paths: error
+  api/forbidden-module-import: error
+  api/foreign-reexport: error
+  api/misplaced-dunder-all: error
+  api/missing-facade-export: error
+  api/prefer-facade-import: error
+  api/reexport-convention: error
+  api/reexport-only-module: error
+  architecture/eager-optional-import: error
+  architecture/forbidden-importer: error
+  architecture/forbidden-layer-dependency: error
   architecture/import-cycle: error
+  architecture/unclassified-module: error
   architecture/uncovered-source: error
-  architecture/unclassified-module: warning
-  architecture/shared-imports-feature: error
-  # imports
-  imports/forbidden-import-style: error
-  imports/prefer-package-import: warning
-  # layout
-  layout/forbidden-module-name: error
-  layout/forbidden-private-module: error
-  layout/definition-order: warning
-  layout/misplaced-private-constant: warning
-  layout/redundant-comment: warning
-  # visibility
-  visibility/misplaced-dunder-all: error
-  visibility/reexport-convention: error
-  visibility/internal-public-member: warning
-  visibility/internal-public-module-symbol: warning
-  visibility/internal-public-attribute: warning
-  visibility/foreign-private-access: warning
-  visibility/test-only-public-function: warning
-  visibility/test-only-public-attribute: warning
-  # modeling
-  modeling/forbidden-class-affix: error
-  modeling/prefer-error-name: error
-  modeling/missing-dataclass-option: warning
-  modeling/mutable-field-in-frozen-dataclass: warning
-  modeling/implicit-duration-unit: warning
-  modeling/str-enum-value-convention: warning
-  # typing
-  typing/forbidden-future-annotations: error
-  typing/redundant-future-annotations: warning
-  typing/implicit-optional-default: warning
-  typing/anonymous-tuple-type: warning
-  typing/prefer-inline-type-parameters: warning
-  # complexity
-  complexity/excess-positional-parameters: warning
-  complexity/duplicate-function: warning
-  complexity/forbidden-nested-conditional: warning
-  complexity/inline-call-argument: warning
-  # idioms
+  architecture/unknown-layer: error
+  complexity/duplicate-function: error
+  complexity/duplicate-parameter-group: error
+  complexity/excess-attribute-depth: error
+  complexity/excess-boolean-nesting: error
+  complexity/excess-boolean-terms: error
+  complexity/excess-comprehension-steps: {severity: error, max: 1}
+  complexity/excess-constructor-decisions: {severity: error, max: 2}
+  complexity/excess-constructor-parameters: error
+  complexity/excess-module-imports: {severity: error, max: 10}
+  complexity/excess-positional-parameters: {severity: error, max: 3}
+  complexity/excess-private-definitions: {severity: error, max: 12}
+  complexity/forbidden-generator-unpacking: error
+  complexity/forbidden-nested-conditional: error
+  complexity/inline-call-argument: error
+  complexity/inline-constructor-receiver: error
+  complexity/repeated-numeric-factor: error
+  complexity/unused-definition: error
   idioms/bundled-instance-assignment: error
-  idioms/missing-broad-except-reason: warning
-  idioms/duplicate-narrowing-assert: warning
-  # tests
+  idioms/conditional-dict-unpacking: error
+  idioms/duplicate-narrowing-assert: error
+  idioms/fallback-on-falsy-value: error
+  idioms/inline-dict-lookup: error
+  idioms/loop-invariant-collection: error
+  idioms/prefer-callable-instance: error
+  idioms/prefer-explicit-else: error
+  idioms/prefer-match-type-dispatch: error
+  idioms/redundant-getattr: error
+  idioms/redundant-name-alias: error
+  layout/callee-before-caller: error
+  layout/definition-order: error
+  layout/file-name-convention: error
+  layout/forbidden-comment: error
+  layout/forbidden-docstring: error
+  layout/import-style-convention: error
+  layout/misplaced-module-logger: error
+  layout/misplaced-private-constant: error
+  layout/misplaced-static-helper: error
+  layout/missing-interface-docstring: error
+  layout/module-docstring-convention: error
+  layout/module-logger-name-convention: error
+  layout/module-name-convention: error
+  layout/redundant-comment: error
+  layout/redundant-module-name: error
+  meta/missing-rule-policy: error
+  meta/missing-suppression-reason: error
+  meta/missing-tool-suppression-reason: error
+  meta/resolved-debt: error
+  meta/uncovered-package-facade: error
+  meta/unused-allowance: error
+  meta/unused-suppression: error
+  modeling/anonymous-dict-return: error
+  modeling/anonymous-tuple-record: error
+  modeling/dataclass-field-mutation: error
+  modeling/duplicate-class-name: error
+  modeling/excess-literal-key-lookups: error
+  modeling/forbidden-class-affix: error
+  modeling/implicit-duration-unit: error
+  modeling/missing-dataclass-option: error
+  modeling/mutable-field-in-frozen-dataclass: error
+  modeling/parallel-mapping-fields: error
+  modeling/parallel-record-fields: error
+  modeling/prefer-domain-exception: error
+  modeling/prefer-error-name: error
+  modeling/prefer-str-enum-alias: error
+  modeling/prefer-str-enum-discriminator: error
+  modeling/prefer-str-enum-dispatch: error
+  modeling/redundant-str-enum-value: error
+  modeling/str-enum-value-convention: error
+  pydantic/prefer-secret-type: error
+  tests/bundled-exception-cases: error
+  tests/duplicate-test-double: error
+  tests/echoed-expectation: error
+  tests/elapsed-time-assertion: error
+  tests/excess-patches: {severity: error, max: 2}
+  tests/fixture-shadowing: error
+  tests/independent-case-loop: {severity: error, exception_loops: true}
+  tests/inline-cleanup: error
   tests/misplaced-test: error
-  tests/missing-mirror-test: warning
+  tests/missing-await-assertion: error
+  tests/missing-case-id: {severity: error, max_string_length: 100}
+  tests/missing-mock-spec: error
+  tests/missing-outcome-check: error
+  tests/missing-skip-reason: error
+  tests/nondeterministic-data: error
+  tests/opaque-assertion: error
+  tests/parameter-dependent-branch: {severity: error, expected_values: true}
   tests/private-access: error
+  tests/real-time-wait: error
+  tests/redundant-parametrization: error
   tests/string-patch-target: error
-  tests/excess-patches: {severity: error, max: 3}
-  tests/missing-outcome-check: warning
-  tests/vacuous-assertion: warning
-  tests/unbounded-wait: warning
-  tests/nondeterministic-data: warning
-  tests/missing-skip-reason: warning
-  tests/independent-case-loop: warning
-  tests/parameter-dependent-branch: warning
-  tests/duplicate-test-double: warning
-  tests/duplicate-fixture-name: warning
-  # meta
-  meta/missing-tool-suppression-reason: warning
+  tests/stubbed-subject: error
+  tests/unbounded-wait: {severity: error, polling_loops: true}
+  tests/vacuous-assertion: error
+  typing/deprecated-async-contextmanager-return: error
+  typing/duplicate-literal-type: error
+  typing/forbidden-future-annotations: error
+  typing/implicit-keyword-contract: error
+  typing/literal-duplicates-enum: error
+  typing/prefer-inline-type-parameters: error
+  typing/prefer-named-mapping-key: error
+  typing/prefer-narrow-string-parameter: error
+  typing/prefer-unquoted-annotations: error
+  typing/redundant-future-annotations: error
+  typing/untyped-dict-field: error
+  typing/untyped-dict-return: error
+  visibility/foreign-private-access: error
+  visibility/prefer-private-symbol: error
+  visibility/redundant-private-delegate: error

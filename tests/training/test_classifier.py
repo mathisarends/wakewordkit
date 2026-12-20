@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from wakewordkit import MODEL_AUDIO_FORMAT, CustomWakeWord, WakeWordDetector
-from wakewordkit.training.train import WakeWordClassifier, export_onnx
+from wakewordkit.training.classifier import WakeWordClassifier, export_onnx
 
 
 @pytest.mark.integration

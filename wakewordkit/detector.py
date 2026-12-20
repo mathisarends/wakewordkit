@@ -1,5 +1,3 @@
-"""The public detector: configuration, exclusive access and the sync/async surface."""
-
 import asyncio
 import math
 import threading
@@ -9,13 +7,12 @@ from contextlib import contextmanager
 import numpy as np
 
 from .audio import AudioFormat, AudioFrame
+from .errors import AudioFrameError, ConfigurationError, StreamError
 from .models import WakeWordSpec, select_models
 from .stream import Detection, Stream
 
 
 class WakeWordDetector:
-    """One instance processes one ordered stream; overlapping calls are rejected."""
-
     def __init__(
         self,
         *wake_words: WakeWordSpec,
@@ -47,47 +44,39 @@ class WakeWordDetector:
     def process_sync(
         self, frame: AudioFrame, *, format: AudioFormat | None = None
     ) -> Detection | None:
-        """Return the first detection; use process_all_sync for bulk input."""
         return _first(self.process_all_sync(frame, format=format))
 
     def process_all_sync(
         self, frame: AudioFrame, *, format: AudioFormat | None = None
     ) -> tuple[Detection, ...]:
-        """Return all detections from complete model blocks in audio order."""
         with self._exclusive():
             return self._stream.feed(frame, format)
 
     async def process(
         self, frame: AudioFrame, *, format: AudioFormat | None = None
     ) -> Detection | None:
-        """Return the first detection, deferring cancellation of accepted work."""
         detections = await self.process_all(frame, format=format)
         return _first(detections)
 
     async def process_all(
         self, frame: AudioFrame, *, format: AudioFormat | None = None
     ) -> tuple[Detection, ...]:
-        """Return every detection; reject overlaps before submitting worker work."""
         with self._exclusive():
-            # The worker must not observe the caller mutating its buffer.
             stream, owned = self._stream, _snapshot(frame)
-            return await _complete(lambda: stream.feed(owned, format))
+            return await _complete_despite_cancellation(
+                lambda: stream.feed(owned, format)
+            )
 
     def finish_sync(self) -> tuple[Detection, ...]:
-        """Flush the resampler, zero-pad the last model block, then close."""
         with self._exclusive():
             return self._stream.finish()
 
     async def finish(self) -> tuple[Detection, ...]:
-        """Finish off the event loop, deferring cancellation of accepted work."""
         with self._exclusive():
-            return await _complete(self._stream.finish)
+            return await _complete_despite_cancellation(self._stream.finish)
 
     def reset(self, *, format: AudioFormat | None = None) -> None:
-        """Start a fresh stream including feature, VAD and cooldown state."""
         with self._exclusive():
-            # Model.reset() only clears predictions in openWakeWord 0.4.0, so the
-            # stream and its backend are replaced. A failed load keeps the old one.
             self._stream = self._open_stream(
                 self._default_format if format is None else format
             )
@@ -103,9 +92,8 @@ class WakeWordDetector:
 
     @contextmanager
     def _exclusive(self) -> Iterator[None]:
-        """Admit one operation at a time; overlaps fail instead of queueing."""
         if not self._busy.acquire(blocking=False):
-            raise RuntimeError(
+            raise StreamError(
                 "Overlapping detector calls are not allowed; use one ordered stream."
             )
         try:
@@ -114,13 +102,7 @@ class WakeWordDetector:
             self._busy.release()
 
 
-async def _complete[T](operation: Callable[[], T]) -> T:
-    """Run blocking work in a worker thread and always wait for its outcome.
-
-    An executor Future is not an independently cancellable asyncio Task. Shield
-    it, drain it even on repeated caller cancellation, and deliver its result or
-    exception before the caller can start another operation on the stream.
-    """
+async def _complete_despite_cancellation[T](operation: Callable[[], T]) -> T:
     worker = asyncio.get_running_loop().run_in_executor(None, operation)
     while True:
         try:
@@ -151,15 +133,19 @@ def _number(name: str, value: float, *, maximum: float | None = None) -> float:
             if maximum is not None
             else " and non-negative"
         )
-        raise ValueError(f"{name} must be finite{bound}.")
+        raise ConfigurationError(f"{name} must be finite{bound}.")
     return float(value)
 
 
 def _snapshot(frame: AudioFrame) -> AudioFrame:
-    if isinstance(frame, np.ndarray):
-        return frame.copy()
-    if isinstance(frame, memoryview) and not frame.c_contiguous:
-        raise ValueError("PCM bytes must be contiguous.")
-    if isinstance(frame, bytes | bytearray | memoryview):
-        return bytes(frame)
-    raise TypeError("frame must be PCM bytes, bytearray, memoryview or a NumPy array.")
+    match frame:
+        case np.ndarray():
+            return frame.copy()
+        case memoryview() if not frame.c_contiguous:
+            raise AudioFrameError("PCM bytes must be contiguous.")
+        case bytes() | bytearray() | memoryview():
+            return bytes(frame)
+        case _:
+            raise AudioFrameError(
+                "frame must be PCM bytes, bytearray, memoryview or a NumPy array."
+            )

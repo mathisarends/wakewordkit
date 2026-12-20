@@ -32,6 +32,69 @@ The release includes intentional contract changes from 0.5.0.
 - Export typed `AudioFrame` and `SampleFormat` aliases and defer backend imports
   until detector construction.
 
+### Breaking
+
+WakewordKit raises its own exceptions instead of builtin ones. All derive from
+`WakeWordKitError`, which derives from `Exception`, and all are exported from
+`wakewordkit`. They are not subclasses of `ValueError`, `TypeError` or
+`RuntimeError`, so existing `except` clauses must change:
+
+| Situation | Before | After |
+| --- | --- | --- |
+| Invalid `threshold`, `vad_threshold` or `cooldown` | `ValueError` | `ConfigurationError` |
+| Invalid `AudioFormat` field | `ValueError` | `ConfigurationError` |
+| `format` is not an `AudioFormat` | `TypeError` | `ConfigurationError` |
+| Invalid `CustomWakeWord` name or path, unknown or duplicate wake word | `ValueError` | `ConfigurationError` |
+| Wake words passed as a list | `TypeError` | `ConfigurationError` |
+| Invalid training recipe or unknown Piper voice | `ValueError` | `ConfigurationError` |
+| Frame with wrong bytes, shape, dtype or values | `ValueError` | `AudioFrameError` |
+| Frame of an unsupported type | `TypeError` | `AudioFrameError` |
+| Model file not found | `FileNotFoundError` | `ModelError` |
+| Model does not load or is not a binary classifier | `ValueError` | `ModelError` |
+| openWakeWord is not installed | `ImportError` | `ModelError` |
+| Overlapping calls, or processing a finished or failed stream | `RuntimeError` | `StreamError` |
+| Format changed without `reset(format=...)` | `ValueError` | `StreamError` |
+
+```python
+# before
+try:
+    detection = detector.process_sync(frame)
+except (RuntimeError, ValueError):
+    detector.reset()
+
+# after
+from wakewordkit import WakeWordKitError
+
+try:
+    detection = detector.process_sync(frame)
+except WakeWordKitError:
+    detector.reset()
+```
+
+`wakewordkit.training`:
+
+- Clip kinds are the new `ClipKind` string enum. `VoiceSpec.kinds` holds its members
+  and `Recipe.phrases()` and `Recipe.clip_count()` take one. Recipes, folder names
+  and reports keep the same strings.
+
+  ```python
+  recipe.phrases("positive")  # before
+  recipe.phrases(ClipKind.POSITIVE)  # after
+  ```
+
+- Internal trainer modules moved without aliases: `WakeWordClassifier` and
+  `export_onnx` from `training.train` to `training.classifier`, `Evaluation` to
+  `training.evaluation`, `plan_jobs` and `SynthesisJob` from `training.synthesize` to
+  `training.plan`, `npy_header` from `training.download` to `training.npy`.
+  `recipe.CLIP_KINDS` is replaced by `ClipKind`, `synthesize.load_voice()` by
+  `load_single_threaded_voice()`, and `Augmenter.clean_window()` by
+  `unaugmented_window()`.
+- `build_features()` and `synthesize_all()` take `workers` and `seed` by keyword,
+  `plan_jobs()` takes `seed`, and `record_long()` takes `minutes` and `device`.
+- Internal core class `wakewordkit.backend.Backend` is now the callable
+  `WakeWordScorer`: `Backend(models, vad).predict(block)` becomes
+  `WakeWordScorer(models, vad)(block)`.
+
 ### Contract changes and migration from 0.5.0
 
 1. Pass models as individual positional arguments. Replace
@@ -43,7 +106,7 @@ The release includes intentional contract changes from 0.5.0.
    or `(samples,)` for mono. Other dtypes, flattenable/transposed layouts and
    incomplete interleaved byte/channel frames now raise errors.
 3. Keep one ordered stream per detector and await each async call. Overlapping
-   process, finish and reset operations raise `RuntimeError`. Async calls copy
+   process, finish and reset operations raise `StreamError`. Async calls copy
    mutable input before dispatch.
 4. Cancellation before async admission consumes nothing. After admission,
    cancellation is deferred and suppressed so the result or inference exception

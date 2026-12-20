@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 from openwakeword import model as openwakeword_model
 
-from wakewordkit.backend import Backend
+from wakewordkit import ModelError
+from wakewordkit.backend import WakeWordScorer
 
 MODELS = {Path("models/hey_computer.onnx"): "computer"}
 
@@ -19,7 +20,6 @@ def load_classifier(
     input_type="tensor(float)",
     input_count=1,
 ):
-    """Make openWakeWord load one ONNX classifier with these tensors."""
     inputs = [SimpleNamespace(shape=list(input_shape), type=input_type)] * input_count
     outputs = [SimpleNamespace(shape=list(output_shape), type="tensor(float)")]
     model = SimpleNamespace(
@@ -39,9 +39,9 @@ def load_classifier(
 def test_scores_are_keyed_by_public_label(monkeypatch, batch):
     load_classifier(monkeypatch, input_shape=(batch, 16, 96), output_shape=(batch, 1))
 
-    backend = Backend(MODELS, 0.0)
+    score_block = WakeWordScorer(MODELS, 0.0)
 
-    assert backend.predict(np.zeros(1280, np.int16)) == {"computer": 0.25}
+    assert score_block(np.zeros(1280, np.int16)) == {"computer": 0.25}
 
 
 @pytest.mark.parametrize(
@@ -58,8 +58,8 @@ def test_scores_are_keyed_by_public_label(monkeypatch, batch):
 def test_only_binary_classifiers_are_accepted(monkeypatch, tensors):
     load_classifier(monkeypatch, **tensors)
 
-    with pytest.raises(ValueError, match="binary openWakeWord"):
-        Backend(MODELS, 0.0)
+    with pytest.raises(ModelError, match="binary openWakeWord"):
+        WakeWordScorer(MODELS, 0.0)
 
 
 def test_load_failures_name_the_models(monkeypatch):
@@ -68,8 +68,8 @@ def test_load_failures_name_the_models(monkeypatch):
 
     monkeypatch.setattr(openwakeword_model, "Model", fail)
 
-    with pytest.raises(ValueError, match="hey_computer.onnx"):
-        Backend(MODELS, 0.0)
+    with pytest.raises(ModelError, match="hey_computer.onnx"):
+        WakeWordScorer(MODELS, 0.0)
 
 
 def test_load_warnings_stay_visible(monkeypatch):
@@ -83,4 +83,4 @@ def test_load_warnings_stay_visible(monkeypatch):
     monkeypatch.setattr(openwakeword_model, "Model", warn_then_load)
 
     with pytest.warns(UserWarning, match="provider warning"):
-        Backend(MODELS, 0.0)
+        WakeWordScorer(MODELS, 0.0)

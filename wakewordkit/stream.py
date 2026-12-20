@@ -1,8 +1,3 @@
-"""One ordered audio stream, synchronous and unaware of threads or event loops.
-
-PCM -> 16 kHz mono PCM16 -> 80 ms model blocks -> scores -> audio-time cooldown
-"""
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,17 +6,16 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .audio import MODEL_AUDIO_FORMAT, AudioFormat, AudioFrame, Normalizer
-from .backend import Backend
+from .backend import WakeWordScorer
+from .errors import ConfigurationError, StreamError
 
-_BLOCK = 1280
+_BLOCK_SAMPLES = 1280
 _SAMPLE_RATE = MODEL_AUDIO_FORMAT.sample_rate
 _NO_SAMPLES: NDArray[np.int16] = np.empty(0, dtype=np.int16)
 
 
 @dataclass(frozen=True, slots=True)
 class Detection:
-    """A score and the exclusive end sample of its model window at 16 kHz."""
-
     name: str
     score: float
     sample_index: int | None = None
@@ -32,12 +26,6 @@ class Detection:
 
 
 class Stream:
-    """Everything a reset discards: backend history, resampler, tail, clock, cooldown.
-
-    A stream is never cleared; the detector replaces it. It closes when finished
-    or when inference fails, because the backend state is then final or unknown.
-    """
-
     def __init__(
         self,
         models: Mapping[Path, str],
@@ -47,35 +35,32 @@ class Stream:
         vad_threshold: float,
         cooldown: float,
     ) -> None:
-        # Bind a known format before the comparatively slow model load.
         self._normalizer = None if format is None else Normalizer(_checked(format))
-        self._backend = Backend(models, vad_threshold)
+        self._score_labels = WakeWordScorer(models, vad_threshold)
         self._threshold = threshold
         self._cooldown = cooldown
         self._pending = _NO_SAMPLES
-        self._clock = 0  # 16 kHz samples scored so far, excluding padding
+        self._scored_samples = 0
         self._last_trigger: int | None = None
         self._closed = False
 
     def feed(
         self, frame: AudioFrame, format: AudioFormat | None = None
     ) -> tuple[Detection, ...]:
-        """Score every model block the frame completes, in audio order."""
         self._require_open()
         normalizer = self._normalizer_for(format)
         samples = normalizer.feed(frame)
-        # Bound only now: a rejected first frame must not fix the stream's format.
         self._normalizer = normalizer
         return tuple(self._score_complete_blocks(samples))
 
     def finish(self) -> tuple[Detection, ...]:
-        """Flush the resampler, zero-pad the last short block, then close."""
         self._require_open()
         delayed = _NO_SAMPLES if self._normalizer is None else self._normalizer.finish()
         detections = self._score_complete_blocks(delayed)
         tail, self._pending = self._pending, _NO_SAMPLES
         if tail.size:
-            detection = self._score(np.pad(tail, (0, _BLOCK - tail.size)), tail.size)
+            padded = np.pad(tail, (0, _BLOCK_SAMPLES - tail.size))
+            detection = self._score(padded, tail.size)
             if detection is not None:
                 detections.append(detection)
         self._closed = True
@@ -83,7 +68,7 @@ class Stream:
 
     def _require_open(self) -> None:
         if self._closed:
-            raise RuntimeError(
+            raise StreamError(
                 "Stream is finished or failed; call reset() before processing."
             )
 
@@ -92,7 +77,7 @@ class Stream:
         if self._normalizer is None:
             return Normalizer(requested or MODEL_AUDIO_FORMAT)
         if requested is not None and requested != self._normalizer.format:
-            raise ValueError(
+            raise StreamError(
                 "AudioFormat cannot change within a stream; call reset(format=...)."
             )
         return self._normalizer
@@ -100,41 +85,43 @@ class Stream:
     def _score_complete_blocks(self, samples: NDArray[np.int16]) -> list[Detection]:
         if self._pending.size:
             samples = np.concatenate((self._pending, samples))
-        complete = samples.size - samples.size % _BLOCK
+        complete = samples.size - samples.size % _BLOCK_SAMPLES
         scored = (
-            self._score(samples[start : start + _BLOCK], _BLOCK)
-            for start in range(0, complete, _BLOCK)
+            self._score(samples[start : start + _BLOCK_SAMPLES], _BLOCK_SAMPLES)
+            for start in range(0, complete, _BLOCK_SAMPLES)
         )
         detections = [detection for detection in scored if detection is not None]
         self._pending = samples[complete:].copy()
         return detections
 
-    def _score(self, block: NDArray[np.int16], valid_samples: int) -> Detection | None:
-        """At most one detection per block: the best eligible model, unless cooling."""
+    def _score(
+        self, block: NDArray[np.int16], unpadded_samples: int
+    ) -> Detection | None:
         try:
-            scores = self._backend.predict(block)
+            scores = self._score_labels(block)
         except Exception:
             self._closed = True
             raise
-        self._clock += valid_samples
-        # Scores are model outputs; anything outside (0, 1], NaN included, is no hit.
+        self._scored_samples += unpadded_samples
         eligible = {
             name: score
             for name, score in scores.items()
             if 0.0 < score <= 1.0 and score >= self._threshold
         }
-        cooling = (
-            self._last_trigger is not None
-            and (self._clock - self._last_trigger) / _SAMPLE_RATE < self._cooldown
-        )
-        if not eligible or cooling:
+        if not eligible or self._is_cooling_down():
             return None
         name = max(eligible, key=eligible.__getitem__)
-        self._last_trigger = self._clock
-        return Detection(name, eligible[name], self._clock)
+        self._last_trigger = self._scored_samples
+        return Detection(name, eligible[name], self._scored_samples)
+
+    def _is_cooling_down(self) -> bool:
+        if self._last_trigger is None:
+            return False
+        elapsed_seconds = (self._scored_samples - self._last_trigger) / _SAMPLE_RATE
+        return elapsed_seconds < self._cooldown
 
 
 def _checked(format: AudioFormat) -> AudioFormat:
     if not isinstance(format, AudioFormat):
-        raise TypeError("format must be an AudioFormat.")
+        raise ConfigurationError("format must be an AudioFormat.")
     return format

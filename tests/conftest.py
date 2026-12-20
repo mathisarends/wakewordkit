@@ -16,8 +16,6 @@ _BINARY_CLASSIFIER = SimpleNamespace(
 
 
 class FakeModel:
-    """Takes the place of openwakeword.model.Model; its loader decides the scores."""
-
     def __init__(self, loader: "FakeOpenWakeWord", paths: list[str]) -> None:
         self.models = {Path(path).stem: _BINARY_CLASSIFIER for path in paths}
         self.preprocessor = SimpleNamespace(feature_buffer=np.empty((116, 96)))
@@ -32,8 +30,6 @@ class FakeModel:
 
 
 class FakeOpenWakeWord:
-    """Loads a FakeModel per stream and records every model it loaded."""
-
     def __init__(self) -> None:
         self.scores: dict[str, float] = {}
         self.models: list[FakeModel] = []
@@ -50,11 +46,9 @@ class FakeOpenWakeWord:
 
     @property
     def inputs(self) -> list[NDArray[np.int16]]:
-        """The blocks the current stream's model has scored."""
         return self.models[-1].inputs
 
     def respond(self, **scores: float) -> None:
-        """Score every following block with these built-in wake word scores."""
         self.scores = {
             WakeWord[name.upper()].path.stem: s for name, s in scores.items()
         }

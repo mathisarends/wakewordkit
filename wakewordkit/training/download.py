@@ -1,11 +1,20 @@
-"""Fetch voices, room impulse responses and precomputed negative features."""
-
 from pathlib import Path
 
 import httpx
 from tqdm import tqdm
 
+from wakewordkit import ConfigurationError
+
+from .npy import NPY_HEADER_BYTES, npy_header
 from .recipe import FEATURE_DIM, FEATURE_FRAMES, Recipe, Workspace
+
+_PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+_FEATURES_BASE = (
+    "https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main"
+)
+_ACAV_FILE = "openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
+_ACAV_TOTAL_ROWS = 5_625_000
+_RIR_REPO = "davidscripka/MIT_environmental_impulse_responses"
 
 
 def download_all(recipe: Recipe, workspace: Workspace) -> None:
@@ -20,36 +29,13 @@ def download_all(recipe: Recipe, workspace: Workspace) -> None:
         _download_acav_prefix(http, workspace.acav_features, recipe.features.acav_rows)
 
 
-_PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
-_FEATURES_BASE = (
-    "https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main"
-)
-_ACAV_FILE = "openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
-_NPY_HEADER_BYTES = 128
-_ACAV_TOTAL_ROWS = 5_625_000
-_RIR_REPO = "davidscripka/MIT_environmental_impulse_responses"
-
-
-def npy_header(  # smelt: ignore[VIS009] -- its caller downloads 17 GB
-    shape: tuple[int, ...], dtype: str
-) -> bytes:
-    """A version 1.0 .npy header padded to the 128 bytes of the source file."""
-    body = f"{{'descr': '{dtype}', 'fortran_order': False, 'shape': {shape}, }}"
-    prefix = b"\x93NUMPY\x01\x00"
-    padding = _NPY_HEADER_BYTES - len(prefix) - 2 - len(body) - 1
-    if padding < 0:
-        raise ValueError(f"Shape {shape} does not fit a 128-byte header.")
-    header = body + " " * padding + "\n"
-    return prefix + len(header).to_bytes(2, "little") + header.encode("latin1")
-
-
 def _download_voices(http: httpx.Client, recipe: Recipe, target: Path) -> None:
     catalog_response = http.get(f"{_PIPER_BASE}/voices.json")
     catalog_response.raise_for_status()
     catalog = catalog_response.json()
     for voice in recipe.voices:
         if voice.name not in catalog:
-            raise ValueError(f"Unknown Piper voice: {voice.name}")
+            raise ConfigurationError(f"Unknown Piper voice: {voice.name}")
         for file_path in catalog[voice.name]["files"]:
             if file_path.endswith((".onnx", ".onnx.json")):
                 destination = target / Path(file_path).name
@@ -68,15 +54,9 @@ def _download_impulse_responses(http: httpx.Client, target: Path) -> None:
 
 
 def _download_acav_prefix(http: httpx.Client, target: Path, rows: int) -> None:
-    """Download only the first `rows` windows of the 17 GB negative feature set.
-
-    The .npy file is a C-ordered float16 array behind a 128-byte header, so a
-    byte-range request yields a valid prefix once the header states the shorter
-    shape.
-    """
     rows = min(rows, _ACAV_TOTAL_ROWS)
     row_bytes = FEATURE_FRAMES * FEATURE_DIM * 2
-    total = _NPY_HEADER_BYTES + rows * row_bytes
+    total = NPY_HEADER_BYTES + rows * row_bytes
     if target.exists() and target.stat().st_size == total:
         return
     partial = target.with_suffix(".part")
@@ -103,7 +83,7 @@ def _download_acav_prefix(http: httpx.Client, target: Path, rows: int) -> None:
 
 
 def _download_file(
-    http: httpx.Client, url: str, destination: Path, quiet: bool = False
+    http: httpx.Client, url: str, destination: Path, *, quiet: bool = False
 ) -> None:
     if destination.exists():
         return

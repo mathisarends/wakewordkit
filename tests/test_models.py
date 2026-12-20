@@ -1,6 +1,6 @@
 import pytest
 
-from wakewordkit import CustomWakeWord, WakeWord
+from wakewordkit import ConfigurationError, CustomWakeWord, ModelError, WakeWord
 from wakewordkit.models import select_models
 
 
@@ -22,7 +22,7 @@ def test_custom_wake_word_is_labelled_by_its_name():
     [("", "x.onnx"), ("  ", "x.onnx"), (" x", "x.onnx"), ("x", ""), ("x", "x.tflite")],
 )
 def test_invalid_custom_wake_words_are_rejected(name, model):
-    with pytest.raises(ValueError):
+    with pytest.raises(ConfigurationError):
         CustomWakeWord(name, model)
 
 
@@ -41,16 +41,20 @@ def test_empty_selection_means_every_builtin():
 
 
 @pytest.mark.parametrize(
-    "selection,error",
-    [([[WakeWord.ALEXA]], TypeError), ([[]], TypeError), (["unknown"], ValueError)],
+    "selection,message",
+    [
+        ([[WakeWord.ALEXA]], "positional"),
+        ([[]], "positional"),
+        (["unknown"], "Unknown"),
+    ],
 )
-def test_invalid_selection_is_explicit(selection, error):
-    with pytest.raises(error):
+def test_invalid_selection_is_explicit(selection, message):
+    with pytest.raises(ConfigurationError, match=message):
         select_models(selection)
 
 
 def test_missing_model_file_is_reported(tmp_path):
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(ModelError, match="not found"):
         select_models([CustomWakeWord("missing", tmp_path / "missing.onnx")])
 
 
@@ -69,5 +73,5 @@ def test_paths_stems_and_labels_must_be_unique(tmp_path, first, second):
         word.path.parent.mkdir(exist_ok=True)
         word.path.touch()
 
-    with pytest.raises(ValueError, match="unique"):
+    with pytest.raises(ConfigurationError, match="unique"):
         select_models(words)

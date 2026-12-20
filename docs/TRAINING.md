@@ -39,13 +39,15 @@ Training details:
 
 - Wake words end just before the window ends, where a live detection happens.
   Half of the near misses sit there too, so "Hey Clara" is not learned as
-  "Hey Cara".
-- Batches are mostly negatives; the negative loss weight ramps up to
-  `max_negative_weight`.
+  "Hey Cara". The other half sits anywhere, including partly outside the window.
+- Batches are mostly negatives, as in openWakeWord: false activations come from
+  the long tail of ordinary audio. The negative loss weight ramps up to
+  `max_negative_weight` over the first half, once the positives are learned.
 - Every 2,000 steps, ACAV windows the model scores too high are mined and shown
   more often.
 - Every 1,000 steps, recall and false activations per hour are measured on the
-  11 h validation stream. The best checkpoint within
+  11 h validation stream. The model scores every 80 ms; scores within 19 steps
+  (about 1.5 s) of an activation count as the same one. The best checkpoint within
   `target_false_positives_per_hour` wins.
 
 ## Commands
@@ -142,7 +144,8 @@ Synthetic metrics do not replace real recordings; see
 
 - **Restrict babbling voices.** Piper's MLS voices (`de_DE-mls`, `nl_NL-mls`)
   can ramble for seconds on short phrases. Use them with `kinds: [sentences]`.
-  Wake-word clips longer than `max_positive_seconds` are regenerated.
+  Wake-word clips longer than `max_positive_seconds` are such babble, not slow
+  speech, and are regenerated with calmer voice settings.
 - **Keep negative weight and mining on.** Without them a model can fire around
   100 times per hour on random audio despite a low training loss.
 - **Raise the detector `threshold`** to trade recall for fewer false activations.

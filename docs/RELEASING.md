@@ -18,6 +18,7 @@ is v0.4.0. Do not reuse either published version/tag.
    uv sync --locked --dev
    uv run ruff check .
    uv run ruff format --check .
+   uv run smelt check --strict-coverage --fail-on warning
    uv run mypy
    uv run pytest
    uv run python tools/wheel_smoke.py
