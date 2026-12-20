@@ -1,11 +1,7 @@
-"""Train custom openWakeWord-compatible models (install wakewordkit[train]).
-
-Run ``wakewordkit-train --help`` or see docs/TRAINING.md.
-"""
-
-from .recipe import Recipe, VoiceSpec, Workspace, default_workdir, load_recipe
+from .recipe import ClipKind, Recipe, VoiceSpec, Workspace, default_workdir, load_recipe
 
 __all__ = [
+    "ClipKind",
     "Recipe",
     "VoiceSpec",
     "Workspace",

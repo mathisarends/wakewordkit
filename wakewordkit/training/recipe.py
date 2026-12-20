@@ -1,27 +1,31 @@
-"""Training recipes and the on-disk layout shared by all pipeline steps."""
-
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, NotRequired, TypedDict
+
+from wakewordkit import ConfigurationError
 
 SAMPLE_RATE = 16_000
-WINDOW_SAMPLES = 2 * SAMPLE_RATE  # 2 s of audio -> exactly 16 embedding frames
+WINDOW_SAMPLES = 2 * SAMPLE_RATE
 FEATURE_FRAMES = 16
 FEATURE_DIM = 96
-CLIP_KINDS = ("positive", "adversarial", "sentences")
+
+
+class ClipKind(StrEnum):
+    POSITIVE = "positive"
+    ADVERSARIAL = "adversarial"
+    SENTENCES = "sentences"
 
 
 @dataclass(frozen=True, slots=True)
 class VoiceSpec:
-    """A Piper voice, the phrase family it speaks and its share of clips."""
-
     name: str
     family: str
     weight: float
-    kinds: tuple[str, ...] = CLIP_KINDS
+    kinds: tuple[ClipKind, ...] = tuple(ClipKind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,8 +58,6 @@ class TrainingSettings:
 
 @dataclass(frozen=True, slots=True)
 class Recipe:
-    """Everything that defines one wake-word model, loaded from a YAML file."""
-
     name: str
     positive: Mapping[str, tuple[str, ...]]
     adversarial: Mapping[str, tuple[str, ...]]
@@ -65,30 +67,26 @@ class Recipe:
     features: FeatureSettings = field(default_factory=FeatureSettings)
     training: TrainingSettings = field(default_factory=TrainingSettings)
 
-    def phrases(self, kind: str) -> Mapping[str, tuple[str, ...]]:
+    def phrases(self, kind: ClipKind) -> Mapping[str, tuple[str, ...]]:
         match kind:
-            case "positive":
+            case ClipKind.POSITIVE:
                 return self.positive
-            case "adversarial":
+            case ClipKind.ADVERSARIAL:
                 return self.adversarial
-            case "sentences":
+            case ClipKind.SENTENCES:
                 return self.sentences
-        raise ValueError(f"Unknown clip kind: {kind!r}")
 
-    def clip_count(self, kind: str) -> int:
+    def clip_count(self, kind: ClipKind) -> int:
         match kind:
-            case "positive":
+            case ClipKind.POSITIVE:
                 return self.clips.positive
-            case "adversarial":
+            case ClipKind.ADVERSARIAL:
                 return self.clips.adversarial
-            case "sentences":
+            case ClipKind.SENTENCES:
                 return self.clips.sentences
-        raise ValueError(f"Unknown clip kind: {kind!r}")
 
 
 class Workspace:
-    """Directory layout: shared downloads plus one folder per recipe name."""
-
     def __init__(self, root: Path, name: str) -> None:
         self.root = root
         self.name = name
@@ -115,7 +113,6 @@ class Workspace:
 
     @property
     def background(self) -> Path:
-        """Ambient recordings (wav, any rate), shared by all recipes."""
         return self.root / "background"
 
     @property
@@ -139,6 +136,31 @@ class Workspace:
         return self.runs / f"{self.name}.onnx"
 
 
+class _ClipFields(TypedDict):
+    positive: int
+    adversarial: int
+    sentences: int
+    test_fraction: NotRequired[float]
+    max_positive_seconds: NotRequired[float]
+
+
+class _FeatureFields(TypedDict, total=False):
+    positive_rounds: int
+    negative_rounds: int
+    recording_rounds: int
+    noise_windows: int
+    acav_rows: int
+
+
+class _TrainingFields(TypedDict, total=False):
+    steps: int
+    batch_size: int
+    learning_rate: float
+    layer_dim: int
+    max_negative_weight: float
+    target_false_positives_per_hour: float
+
+
 def default_workdir() -> Path:
     configured = os.environ.get("WAKEWORDKIT_TRAINING_DIR")
     if configured:
@@ -147,37 +169,43 @@ def default_workdir() -> Path:
 
 
 def load_recipe(path: str | Path) -> Recipe:
-    """Read a training recipe; see examples/training/hey_cara.yaml."""
     import yaml
 
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        raise ValueError(f"Recipe {path} must be a mapping.")
+        raise ConfigurationError(f"Recipe {path} must be a mapping.")
     return _parse_recipe(raw)
 
 
 def _parse_recipe(raw: dict[str, Any]) -> Recipe:
     name = raw["name"]
     if not isinstance(name, str) or not name.isidentifier():
-        raise ValueError("Recipe name must be a valid identifier, e.g. 'hey_cara'.")
+        raise ConfigurationError(
+            "Recipe name must be a valid identifier, e.g. 'hey_cara'."
+        )
     voices = tuple(_voice(voice) for voice in raw["voices"])
+    clips: _ClipFields = raw["clips"]
+    features: _FeatureFields = raw.get("features", {})
+    training: _TrainingFields = raw.get("training", {})
     recipe = Recipe(
         name=name,
         positive=_phrases(raw["positive"]),
         adversarial=_phrases(raw.get("adversarial", {})),
         sentences=_phrases(raw.get("sentences", {})),
         voices=voices,
-        clips=ClipCounts(**raw["clips"]),
-        features=FeatureSettings(**raw.get("features", {})),
-        training=TrainingSettings(**raw.get("training", {})),
+        clips=ClipCounts(**clips),
+        features=FeatureSettings(**features),
+        training=TrainingSettings(**training),
     )
-    for kind in CLIP_KINDS:
+    for kind in ClipKind:
         if recipe.clip_count(kind) and not _speakers(recipe, kind):
-            raise ValueError(f"No voice speaks any {kind} phrase of the recipe.")
+            raise ConfigurationError(
+                f"No voice speaks any {kind} phrase of the recipe."
+            )
     return recipe
 
 
-def _speakers(recipe: Recipe, kind: str) -> list[VoiceSpec]:
+def _speakers(recipe: Recipe, kind: ClipKind) -> list[VoiceSpec]:
     phrases = recipe.phrases(kind)
     return [v for v in recipe.voices if kind in v.kinds and phrases.get(v.family)]
 
@@ -188,13 +216,15 @@ def _phrases(raw: dict[str, list[str]]) -> Mapping[str, tuple[str, ...]]:
 
 
 def _voice(raw: dict[str, Any]) -> VoiceSpec:
-    kinds = tuple(raw.get("kinds", CLIP_KINDS))
-    unknown = set(kinds) - set(CLIP_KINDS)
+    kinds = raw.get("kinds", tuple(ClipKind))
+    unknown = set(kinds) - set(ClipKind)
     if unknown:
-        raise ValueError(f"Unknown clip kinds for voice {raw['name']}: {unknown}")
+        raise ConfigurationError(
+            f"Unknown clip kinds for voice {raw['name']}: {unknown}"
+        )
     return VoiceSpec(
         name=raw["name"],
         family=raw["family"],
         weight=float(raw.get("weight", 1.0)),
-        kinds=kinds,
+        kinds=tuple(ClipKind(kind) for kind in kinds),
     )

@@ -7,8 +7,6 @@ import pytest
 
 
 class FakeRawInputStream:
-    """Takes the place of sounddevice.RawInputStream; records every opened stream."""
-
     opened: list["FakeRawInputStream"] = []
     start_error: Exception | None = None
     stop_error: Exception | None = None

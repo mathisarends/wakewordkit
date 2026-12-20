@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from wakewordkit import ConfigurationError
 from wakewordkit.training import load_recipe
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "training" / "hey_cara.yaml"
@@ -43,7 +44,7 @@ def test_rejects_recipe_without_a_wake_word_speaker(recipe_file):
     voices = "[{name: de_DE-mls-medium, family: de, kinds: [sentences]}]"
     path = recipe_file(RECIPE.format(name="hey_test", voices=voices))
 
-    with pytest.raises(ValueError, match="positive"):
+    with pytest.raises(ConfigurationError, match="positive"):
         load_recipe(path)
 
 
@@ -51,12 +52,12 @@ def test_rejects_unknown_clip_kind(recipe_file):
     voices = "[{name: v, family: de, kinds: [positives]}]"
     path = recipe_file(RECIPE.format(name="hey_test", voices=voices))
 
-    with pytest.raises(ValueError, match="Unknown clip kinds"):
+    with pytest.raises(ConfigurationError, match="Unknown clip kinds"):
         load_recipe(path)
 
 
 def test_name_must_work_as_file_name_and_label(recipe_file):
     path = recipe_file(RECIPE.format(name="'hey cara'", voices=VOICE))
 
-    with pytest.raises(ValueError, match="identifier"):
+    with pytest.raises(ConfigurationError, match="identifier"):
         load_recipe(path)

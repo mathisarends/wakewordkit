@@ -4,7 +4,13 @@ import numpy as np
 import pytest
 from openwakeword import model as openwakeword_model
 
-from wakewordkit import AudioFormat, CustomWakeWord, WakeWord, WakeWordDetector
+from wakewordkit import (
+    AudioFormat,
+    CustomWakeWord,
+    ModelError,
+    WakeWord,
+    WakeWordDetector,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -14,7 +20,6 @@ VAD_STATE = ("_h", "_c", "prediction_buffer")
 
 @pytest.fixture
 def loaded(monkeypatch):
-    """Every real openWakeWord model the detectors load, in load order."""
     models = []
     load = openwakeword_model.Model
 
@@ -89,14 +94,14 @@ def test_corrupt_onnx_has_a_clear_load_error(tmp_path):
     path = tmp_path / "invalid.onnx"
     path.write_bytes(b"not an ONNX graph")
 
-    with pytest.raises(ValueError, match="binary openWakeWord"):
+    with pytest.raises(ModelError, match="binary openWakeWord"):
         WakeWordDetector(CustomWakeWord("invalid", path))
 
 
 def test_feature_model_is_rejected():
     path = WakeWord.ALEXA.path.parent / "embedding_model.onnx"
 
-    with pytest.raises(ValueError, match="binary openWakeWord"):
+    with pytest.raises(ModelError, match="binary openWakeWord"):
         WakeWordDetector(CustomWakeWord("features", path))
 
 

@@ -1,17 +1,24 @@
 import asyncio
 import threading
+from contextlib import contextmanager
 
 import numpy as np
 import pytest
 
-from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat, Detection, WakeWordDetector
+from wakewordkit import (
+    MODEL_AUDIO_FORMAT,
+    AudioFormat,
+    ConfigurationError,
+    Detection,
+    ModelError,
+    StreamError,
+    WakeWordDetector,
+)
 
 BLOCK = np.zeros(1280, np.int16)
 
 
-class Gate:
-    """Holds inference in the worker thread until the test opens it."""
-
+class InferenceGate:
     def __init__(self, error: Exception | None = None) -> None:
         self.entered, self.opened = threading.Event(), threading.Event()
         self._error = error
@@ -24,8 +31,19 @@ class Gate:
             raise error
 
 
+@contextmanager
+def inference_held_by(gate, detector):
+    worker = threading.Thread(target=detector.process_sync, args=(BLOCK,))
+    worker.start()
+    try:
+        assert gate.entered.wait(5)
+        yield
+    finally:
+        gate.opened.set()
+        worker.join(5)
+
+
 def run(coroutine):
-    """Run a scenario on a fresh event loop, failing instead of hanging."""
     return asyncio.run(asyncio.wait_for(coroutine, 5))
 
 
@@ -43,7 +61,7 @@ def run(coroutine):
     ],
 )
 def test_invalid_configuration_names_the_option(openwakeword, name, value):
-    with pytest.raises(ValueError, match=name):
+    with pytest.raises(ConfigurationError, match=name):
         WakeWordDetector("alexa", **{name: value})
 
 
@@ -77,7 +95,7 @@ def test_async_finish_flushes_the_tail_and_closes(openwakeword):
     detector.process_sync(np.zeros(7, np.int16))
 
     assert run(detector.finish()) == (Detection("alexa", 0.9, 7),)
-    with pytest.raises(RuntimeError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         run(detector.process(BLOCK))
 
 
@@ -97,7 +115,7 @@ def test_reset_reopens_a_finished_detector(openwakeword):
     detector = WakeWordDetector("alexa")
     detector.finish_sync()
 
-    with pytest.raises(RuntimeError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         detector.process_sync(BLOCK)
     detector.reset()
     assert detector.process_sync(BLOCK) is None
@@ -109,12 +127,12 @@ def test_reset_binds_a_new_format(openwakeword):
 
     detector.reset(format=AudioFormat(48_000, 1, "pcm_s16le"))
 
-    with pytest.raises(ValueError, match="reset"):
+    with pytest.raises(StreamError, match="reset"):
         detector.process_sync(BLOCK, format=MODEL_AUDIO_FORMAT)
 
 
 def test_reset_format_must_be_an_audio_format(openwakeword):
-    with pytest.raises(TypeError, match="AudioFormat"):
+    with pytest.raises(ConfigurationError, match="AudioFormat"):
         WakeWordDetector("alexa").reset(format=(16_000, 1, "pcm_s16le"))
 
 
@@ -123,7 +141,7 @@ def test_failed_reset_keeps_the_previous_stream(openwakeword):
     detector.process_sync(np.ones(17, np.int16))
     openwakeword.load_error = OSError("model file vanished")
 
-    with pytest.raises(ValueError, match="Could not load"):
+    with pytest.raises(ModelError, match="Could not load"):
         detector.reset()
     detector.process_sync(np.zeros(1280 - 17, np.int16))
     assert openwakeword.inputs[0][:17].sum() == 17
@@ -141,22 +159,19 @@ def test_failed_reset_keeps_the_previous_stream(openwakeword):
     ids=["process_sync", "finish_sync", "reset", "process", "finish"],
 )
 def test_overlapping_calls_are_rejected(openwakeword, overlap):
-    gate = openwakeword.before_predict = Gate()
+    gate = openwakeword.before_predict = InferenceGate()
     detector = WakeWordDetector("alexa")
-    worker = threading.Thread(target=detector.process_sync, args=(BLOCK,))
-    worker.start()
-    try:
-        assert gate.entered.wait(5)
-        with pytest.raises(RuntimeError, match="Overlapping"):
-            overlap(detector)
-    finally:
-        gate.opened.set()
-        worker.join(5)
+
+    with (
+        inference_held_by(gate, detector),
+        pytest.raises(StreamError, match="Overlapping"),
+    ):
+        overlap(detector)
 
 
 def test_cancelled_admitted_work_still_delivers_its_result(openwakeword):
     openwakeword.respond(alexa=0.9)
-    gate = openwakeword.before_predict = Gate()
+    gate = openwakeword.before_predict = InferenceGate()
     detector = WakeWordDetector("alexa", cooldown=0)
 
     async def scenario():
@@ -176,7 +191,7 @@ def test_cancelled_admitted_work_still_delivers_its_result(openwakeword):
 def test_cancelled_failing_work_raises_its_error_and_frees_the_detector(
     openwakeword,
 ):
-    gate = openwakeword.before_predict = Gate(ValueError("inference failed"))
+    gate = openwakeword.before_predict = InferenceGate(ValueError("inference failed"))
     detector = WakeWordDetector("alexa")
 
     async def scenario():
@@ -213,7 +228,7 @@ def test_cancelling_before_admission_consumes_no_audio(openwakeword):
     ids=["array", "bytearray"],
 )
 def test_async_processing_owns_a_snapshot_of_the_frame(openwakeword, frame):
-    gate = openwakeword.before_predict = Gate()
+    gate = openwakeword.before_predict = InferenceGate()
     detector = WakeWordDetector("alexa")
 
     async def scenario():

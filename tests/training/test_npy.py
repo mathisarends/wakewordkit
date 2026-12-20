@@ -1,6 +1,6 @@
 import numpy as np
 
-from wakewordkit.training.download import npy_header
+from wakewordkit.training.npy import npy_header
 
 
 def test_npy_header_turns_a_byte_prefix_into_a_valid_array(tmp_path):

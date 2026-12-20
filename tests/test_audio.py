@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 import soxr
 
-from wakewordkit import MODEL_AUDIO_FORMAT, AudioFormat
+from wakewordkit import (
+    MODEL_AUDIO_FORMAT,
+    AudioFormat,
+    AudioFrameError,
+    ConfigurationError,
+)
 from wakewordkit.audio import Normalizer
 
 RATES = [8000, 16000, 22050, 24000, 44100, 48000]
@@ -42,7 +47,7 @@ def test_audio_format_exposes_byte_sizes():
 def test_invalid_audio_format_names_the_field(
     sample_rate, channels, sample_format, field
 ):
-    with pytest.raises(ValueError, match=field):
+    with pytest.raises(ConfigurationError, match=field):
         AudioFormat(sample_rate, channels, sample_format)
 
 
@@ -123,5 +128,5 @@ def test_mutable_byte_buffers_are_supported(kind):
     ],
 )
 def test_invalid_pcm_is_rejected(frame, format):
-    with pytest.raises(ValueError):
+    with pytest.raises(AudioFrameError):
         Normalizer(format).feed(frame)

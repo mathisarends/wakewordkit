@@ -1,5 +1,3 @@
-"""Command line: wakewordkit-train <command> <recipe.yaml> [options]."""
-
 import argparse
 import logging
 import os
@@ -11,9 +9,7 @@ from .recipe import Recipe, Workspace, default_workdir, load_recipe
 _PIPELINE = ("download", "synthesize", "features", "train")
 
 
-def main(
-    argv: list[str] | None = None,
-) -> None:  # smelt: ignore[VIS001] -- console-script entry point wakewordkit-train
+def main(argv: list[str] | None = None) -> None:
     parser = _parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -31,12 +27,12 @@ def main(
     match args.command:
         case "run":
             for step in _PIPELINE:
-                _run_step(step, recipe, workspace, args.workers)
+                _run_step(step, recipe, workspace, workers=args.workers)
             _copy_model(workspace, args.output)
         case "download" | "synthesize" | "features":
-            _run_step(args.command, recipe, workspace, args.workers)
+            _run_step(args.command, recipe, workspace, workers=args.workers)
         case "train":
-            _run_step("train", recipe, workspace, args.workers)
+            _run_step("train", recipe, workspace, workers=args.workers)
             _copy_model(workspace, args.output)
         case "record":
             from . import record as recording
@@ -44,7 +40,9 @@ def main(
             if args.kind == "positive":
                 recording.record_positive(workspace, args.takes, args.device)
             else:
-                recording.record_long(workspace, args.kind, args.minutes, args.device)
+                recording.record_long(
+                    workspace, args.kind, minutes=args.minutes, device=args.device
+                )
         case "listen":
             from .listen import listen
 
@@ -61,7 +59,7 @@ def main(
             )
 
 
-def _run_step(step: str, recipe: Recipe, workspace: Workspace, workers: int) -> None:
+def _run_step(step: str, recipe: Recipe, workspace: Workspace, *, workers: int) -> None:
     match step:
         case "download":
             from .download import download_all
@@ -70,11 +68,11 @@ def _run_step(step: str, recipe: Recipe, workspace: Workspace, workers: int) -> 
         case "synthesize":
             from .synthesize import synthesize_all
 
-            synthesize_all(recipe, workspace, workers)
+            synthesize_all(recipe, workspace, workers=workers)
         case "features":
             from .features import build_features
 
-            build_features(recipe, workspace, workers)
+            build_features(recipe, workspace, workers=workers)
         case "train":
             from .train import train
 

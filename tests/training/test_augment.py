@@ -6,6 +6,8 @@ from wakewordkit.training.augment import Augmenter
 
 SAMPLE_RATE = 16_000
 WINDOW = 2 * SAMPLE_RATE
+SECONDS_SPOKEN_IN_EVERY_DRAW = (1.3, 1.6)
+SECONDS_WITHOUT_SPEECH_IN_ANY_DRAW = (0.0, 0.7)
 
 
 def _clean_augmenter(seed: int) -> Augmenter:
@@ -23,18 +25,17 @@ def _rms(window: np.ndarray, start: float, end: float) -> float:
 
 
 def test_positive_window_ends_the_wake_word_shortly_before_the_window_ends():
-    # A 0.8 s clip, at most 10 % faster or slower, ending 0-0.35 s before the
-    # end, always covers 1.3-1.6 s and never the first 0.7 s, which hold only
-    # background noise at a signal-to-noise ratio of at least 3 dB.
     windows = [_clean_augmenter(seed).positive_window(_tone(0.8)) for seed in range(20)]
 
-    ratios = [_rms(w, 1.3, 1.6) / max(_rms(w, 0.0, 0.7), 1.0) for w in windows]
+    spoken = [_rms(w, *SECONDS_SPOKEN_IN_EVERY_DRAW) for w in windows]
+    unspoken = [_rms(w, *SECONDS_WITHOUT_SPEECH_IN_ANY_DRAW) for w in windows]
+    ratios = [s / max(u, 1.0) for s, u in zip(spoken, unspoken, strict=True)]
     assert {(w.shape, w.dtype) for w in windows} == {((WINDOW,), np.dtype(np.int16))}
     assert min(ratios) > 1.5
 
 
-def test_long_clips_keep_their_end_in_the_window():
-    window = _clean_augmenter(0).clean_window(_tone(3.0))
+def test_long_clips_keep_their_end_in_the_unaugmented_window():
+    window = _clean_augmenter(0).unaugmented_window(_tone(3.0))
 
     loud = np.flatnonzero(np.abs(window.astype(np.float32)) > 3000)
     assert loud[0] < 100

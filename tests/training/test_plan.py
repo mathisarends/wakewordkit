@@ -1,7 +1,7 @@
 import pytest
 
 from wakewordkit.training import Workspace, load_recipe
-from wakewordkit.training.synthesize import plan_jobs
+from wakewordkit.training.plan import plan_jobs
 
 RECIPE = """
 name: hey_test

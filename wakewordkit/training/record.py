@@ -1,6 +1,3 @@
-# smelt: ignore[TST012] -- drives a real microphone; checked by hand
-"""Record your own wake-word takes, near-miss speech and room background."""
-
 import time
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +8,22 @@ import soundfile
 from numpy.typing import NDArray
 
 from .recipe import SAMPLE_RATE, Workspace
+
+_TAKE_SECONDS = 2.5
+_COUNTDOWN_SECONDS = 0.8
+_PROGRESS_INTERVAL_SECONDS = 1.0
+_TIPS = (
+    "normal, close to the microphone",
+    "quietly",
+    "loudly, from across the room",
+    "fast",
+    "slowly",
+    "as a question",
+    "a bit bored or mumbled",
+    "from 2-3 meters away",
+    "while facing away from the microphone",
+    "cheerfully",
+)
 
 
 def record_positive(workspace: Workspace, takes: int, device: str | None) -> None:
@@ -32,9 +45,8 @@ def record_positive(workspace: Workspace, takes: int, device: str | None) -> Non
 
 
 def record_long(
-    workspace: Workspace, kind: str, minutes: float, device: str | None
+    workspace: Workspace, kind: str, *, minutes: float, device: str | None
 ) -> None:
-    """Negative speech ('negative') or room background ('background')."""
     if kind == "background":
         target = workspace.background
         prompt = "Leave the room as it usually sounds (TV, music, kitchen, talking)."
@@ -49,23 +61,6 @@ def record_long(
     input("Press Enter to start...")
     _save(target, _record(minutes * 60, device, show_progress=True))
     print("Done.")
-
-
-_TAKE_SECONDS = 2.5
-_COUNTDOWN_SECONDS = 0.8
-_PROGRESS_INTERVAL_SECONDS = 1.0
-_TIPS = (
-    "normal, close to the microphone",
-    "quietly",
-    "loudly, from across the room",
-    "fast",
-    "slowly",
-    "as a question",
-    "a bit bored or mumbled",
-    "from 2-3 meters away",
-    "while facing away from the microphone",
-    "cheerfully",
-)
 
 
 def _record(
