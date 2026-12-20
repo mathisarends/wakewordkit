@@ -91,7 +91,7 @@ WakeWordDetector(CustomWakeWord("hey_computer", "models/hey_computer.onnx"))
   `float32 [batch, frames, 96]` (1 to 116 frames) and output `float32 [batch, 1]`.
   Build your own with [`wakewordkit-train`](#training-custom-wake-words).
 - Pass models as separate arguments, not as a list. Names, paths and file stems
-  must be unique.
+  must be unique, ignoring case.
 
 ## Audio input
 
@@ -102,8 +102,9 @@ WakeWordDetector(CustomWakeWord("hey_computer", "models/hey_computer.onnx"))
 
 - Any sample rate and channel count; stereo is averaged to mono.
 - Frames of any length are fine, including 20 ms and empty ones.
-- Bytes must hold whole channel frames. Arrays are `(samples, channels)` or
-  `(samples,)`, with a dtype matching `sample_format`. No guessing or conversion.
+- Bytes are interleaved and must hold whole channel frames. Arrays are
+  `(samples, channels)` or `(samples,)`, with a dtype matching `sample_format`.
+  No guessing or conversion.
 - 16 kHz mono int16 is used as is. Other rates go through the
   [SoXR](https://python-soxr.readthedocs.io/en/latest/soxr.html) HQ streaming
   resampler, which adds a small, rate-dependent delay.
@@ -111,7 +112,7 @@ WakeWordDetector(CustomWakeWord("hey_computer", "models/hey_computer.onnx"))
 ## Stream rules
 
 - **One detector, one stream.** Await each call before the next; overlapping
-  calls raise `RuntimeError`.
+  calls raise `StreamError`.
 - **Fixed format.** Set it at construction or on the first call. Changing it
   needs `reset(format=...)`.
 - **Reset** rebuilds the backend and clears all buffers, the clock and the
@@ -125,8 +126,20 @@ WakeWordDetector(CustomWakeWord("hey_computer", "models/hey_computer.onnx"))
 
 `Detection` has `name`, `score`, `sample_index` and `timestamp` (seconds at
 16 kHz). The index marks the end of the 80 ms model block that fired, not the
-exact end of the spoken word. Scores are model outputs, not calibrated
+exact end of the spoken word. Each block yields at most one detection: the
+best-scoring model that reaches `threshold`. Scores are model outputs, not calibrated
 probabilities; `threshold` and `vad_threshold` must lie in [0, 1].
+
+## Errors
+
+Every error WakewordKit raises on its own derives from `WakeWordKitError`.
+
+| Error | Raised when |
+| --- | --- |
+| `ConfigurationError` | an option, `AudioFormat`, wake-word selection or training recipe is invalid |
+| `AudioFrameError` | a frame has the wrong type, layout, dtype or value range |
+| `ModelError` | a model file is missing, does not load or is not a binary openWakeWord classifier |
+| `StreamError` | calls overlap, the format changes within a stream, or the stream needs `reset()` |
 
 ## Training custom wake words
 

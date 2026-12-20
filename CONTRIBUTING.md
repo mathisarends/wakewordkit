@@ -18,7 +18,7 @@ CI runs these on Linux with Python 3.12 through 3.15 and on Windows with 3.12 an
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run smelt check --fail-on warning
+uv run smelt check --strict-coverage --fail-on warning
 uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
@@ -61,15 +61,16 @@ The package version has one source: `wakewordkit.__version__`, read by Hatch.
 
 The public API is what `wakewordkit/__init__.py` exports; import from the package,
 not from its modules. Modules depend on each other in one direction only,
-`detector -> stream -> (audio, backend)`:
+`detector -> stream -> (audio, backend)`. All of them may use `errors`:
 
 | Module | Responsibility |
 | --- | --- |
 | `detector.py` | `WakeWordDetector`: validated configuration, one-operation-at-a-time admission, and the sync/async surface. Holds no audio state. |
 | `stream.py` | `Stream`: one ordered stream, synchronous and unaware of threads. Normalized PCM -> 80 ms blocks -> scores -> threshold and audio-time cooldown. Also defines `Detection`. |
-| `backend.py` | `Backend`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
+| `backend.py` | `WakeWordScorer`: the pinned openWakeWord boundary. Model files in, scores keyed by public label out. |
 | `models.py` | `WakeWord`, `CustomWakeWord` and resolving a selection to unique model files. |
 | `audio.py` | `AudioFormat` and the PCM input types, plus `Normalizer`: validated decoding, downmixing and stateful resampling to 16 kHz mono PCM16. |
+| `errors.py` | `WakeWordKitError` and its subclasses. Raise these, not builtin exceptions. |
 | `training/` | Optional trainer (`train` extra, `wakewordkit-train`). Uses the public API only; nothing in the core imports it. See [docs/TRAINING.md](docs/TRAINING.md). |
 
 A `Stream` owns everything a reset must discard, including the backend. It is
@@ -77,9 +78,46 @@ never cleared: `reset()` builds a new one and swaps it in, so a failed model loa
 leaves the previous stream intact. Add per-stream state to `Stream`, and state
 that survives a reset to the detector.
 
-`smelt.yml` turns this into checks: the layers above, plain module names (no
-`_module.py`, `__all__` only in `__init__.py`) and the test layout below. Run
+`smelt.yml` turns this into checks: the layers above, named importers for each
+third-party integration, no eager import of inference or the `train` extra, plain module names
+(no `_module.py`, `__all__` only in `__init__.py`) and the test layout below. It
+extends the shared house policy, which the dev group installs. Run
 `uv run smelt explain <rule>` for any finding.
+
+Code carries no comments, and only Protocols and abstract classes have docstrings.
+Put a reason into a name or a test name, or into this file.
+
+### Facts behind the code
+
+Core:
+
+- `openwakeword.model.Model.reset()` only clears predictions in openWakeWord 0.4.0.
+  Features and VAD history survive it, so a reset loads a new backend.
+- openWakeWord keys scores by model file stem, so stems must be unique. Only
+  `backend.py` knows the stems; everything else uses public labels.
+- openWakeWord keeps at most 120 feature frames. A classifier that wants more than
+  the buffer holds is rejected at load time.
+- The detector waits for an admitted worker call even when the caller is cancelled
+  repeatedly. An executor future cannot be cancelled on its own, and a worker that
+  kept running would share the stream with the next call.
+- `Stream` checks a given format before it loads models, because loading is slow.
+- Scores outside (0, 1], including NaN, never trigger.
+
+Trainer:
+
+- 2 s of audio gives exactly 16 embedding frames of 96 values.
+- The ACAV100M feature file is a 17 GB `.npy`: a C-ordered float16 array behind a
+  128-byte header. A byte range plus a rewritten header of the same size is a valid
+  smaller array, so only the requested windows are downloaded.
+- openWakeWord splits a batch into `len(batch) // ncpu` chunks and fails when that
+  is zero, so `features.py` never uses more workers than clips.
+- Piper sessions use one thread each, so parallel workers do not compete, and each
+  worker keeps one voice loaded to bound its memory.
+- `plan_jobs` draws voice and text for every clip, also for existing ones, so a
+  resumed run keeps the assignment of the missing clips.
+- `scoring.py` scores with a threshold of 1e-6 to report nearly every score.
+- `listen`, `record` and `phrases` need a microphone or downloaded voices. They have
+  no automated tests; check changes by hand.
 
 ## Tests and contracts
 
