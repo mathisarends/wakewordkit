@@ -127,11 +127,17 @@ ignore:
 
 rules:
   api/deep-reexport: error
+  api/excess-package-import-paths: error
+  api/forbidden-module-import: error
   api/foreign-reexport: error
   api/misplaced-dunder-all: error
+  api/missing-facade-export: error
   api/prefer-facade-import: error
   api/reexport-convention: error
   api/reexport-only-module: error
+  architecture/eager-optional-import: error
+  architecture/forbidden-importer: error
+  architecture/forbidden-layer-dependency: error
   architecture/import-cycle: error
   architecture/unclassified-module: error
   architecture/uncovered-source: error
@@ -161,14 +167,22 @@ rules:
   idioms/loop-invariant-collection: error
   idioms/prefer-callable-instance: error
   idioms/prefer-explicit-else: error
+  idioms/prefer-match-type-dispatch: error
   idioms/redundant-getattr: error
   idioms/redundant-name-alias: error
   layout/callee-before-caller: error
   layout/definition-order: error
+  layout/file-name-convention: error
+  layout/forbidden-comment: error
+  layout/forbidden-docstring: error
+  layout/import-style-convention: error
   layout/misplaced-module-logger: error
   layout/misplaced-private-constant: error
   layout/misplaced-static-helper: error
   layout/missing-interface-docstring: error
+  layout/module-docstring-convention: error
+  layout/module-logger-name-convention: error
+  layout/module-name-convention: error
   layout/redundant-comment: error
   layout/redundant-module-name: error
   meta/missing-rule-policy: error
@@ -185,9 +199,11 @@ rules:
   modeling/excess-literal-key-lookups: error
   modeling/forbidden-class-affix: error
   modeling/implicit-duration-unit: error
+  modeling/missing-dataclass-option: error
   modeling/mutable-field-in-frozen-dataclass: error
   modeling/parallel-mapping-fields: error
   modeling/parallel-record-fields: error
+  modeling/prefer-domain-exception: error
   modeling/prefer-error-name: error
   modeling/prefer-str-enum-alias: error
   modeling/prefer-str-enum-discriminator: error
@@ -199,9 +215,11 @@ rules:
   tests/duplicate-test-double: error
   tests/echoed-expectation: error
   tests/elapsed-time-assertion: error
+  tests/excess-patches: {severity: error, max: 2}
   tests/fixture-shadowing: error
   tests/independent-case-loop: {severity: error, exception_loops: true}
   tests/inline-cleanup: error
+  tests/misplaced-test: error
   tests/missing-await-assertion: error
   tests/missing-case-id: {severity: error, max_string_length: 100}
   tests/missing-mock-spec: error
@@ -219,35 +237,16 @@ rules:
   tests/vacuous-assertion: error
   typing/deprecated-async-contextmanager-return: error
   typing/duplicate-literal-type: error
+  typing/forbidden-future-annotations: error
   typing/implicit-keyword-contract: error
   typing/literal-duplicates-enum: error
   typing/prefer-inline-type-parameters: error
   typing/prefer-named-mapping-key: error
   typing/prefer-narrow-string-parameter: error
   typing/prefer-unquoted-annotations: error
+  typing/redundant-future-annotations: error
   typing/untyped-dict-field: error
   typing/untyped-dict-return: error
   visibility/foreign-private-access: error
   visibility/prefer-private-symbol: error
   visibility/redundant-private-delegate: error
-  tests/excess-patches: {severity: error, max: 2}
-  api/excess-package-import-paths: error
-  api/missing-facade-export: error
-  idioms/prefer-match-type-dispatch: error
-  modeling/missing-dataclass-option: error
-  modeling/prefer-domain-exception: error
-  typing/redundant-future-annotations: error
-  # Options chosen in architecture, style and tests above.
-  architecture/eager-optional-import: error
-  architecture/forbidden-importer: error
-  architecture/forbidden-layer-dependency: error
-  api/forbidden-module-import: error
-  layout/file-name-convention: error
-  layout/forbidden-comment: error
-  layout/forbidden-docstring: error
-  layout/import-style-convention: error
-  layout/module-docstring-convention: error
-  layout/module-logger-name-convention: error
-  layout/module-name-convention: error
-  tests/misplaced-test: error
-  typing/forbidden-future-annotations: error
