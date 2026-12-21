@@ -14,20 +14,28 @@ uv run python tools/benchmark.py --iterations 150 --output benchmark.json
 
 The report records Python/platform/CPU identity and dependency versions. Each
 one-model/four-model, sync/async scenario runs in a fresh process, warms eight
-80 ms blocks, then measures 150 calls. It reports construction and full-reset
-cost, median/p95 wall and process CPU time, CPU cost as a fraction of one core
-at real time, and sampled peak RSS. Public import time is measured in a fresh
-process. Cold construction includes lazy backend imports; reset reuses imported
-libraries while recreating model sessions and audio state. File caches and OS scheduling still affect results; record power mode,
-CPU model, RAM and competing workloads when comparing machines.
+80 ms blocks, then measures 150 calls. It reports:
+
+- construction and full-reset cost;
+- median/p95 wall and process CPU time;
+- CPU cost as a fraction of one core at real time;
+- sampled peak RSS;
+- public import time, measured in a fresh process.
+
+Cold construction includes lazy backend imports; reset reuses imported
+libraries while recreating model sessions and audio state. File caches and OS
+scheduling still affect results; record power mode, CPU model, RAM and
+competing workloads when comparing machines.
 
 RSS is sampled at construction, calls and reset, so it may miss transient peaks.
 It includes Python and backend libraries. CPU timer granularity can be coarse,
-particularly for individual short Windows calls. These measurements are for
-16 kHz input; they do not measure SoXR filter delay, capture/queueing latency,
-STT or playback. Measure capture-to-observed-trigger time in the target app for
-end-to-end live latency. [benchmark-smoke.json](benchmark-smoke.json) is one local
-Windows run, not a performance guarantee.
+particularly for individual short Windows calls.
+
+These measurements are for 16 kHz input; they do not measure SoXR filter delay,
+capture/queueing latency, STT or playback. Measure capture-to-observed-trigger
+time in the target app for end-to-end live latency.
+[benchmark-smoke.json](benchmark-smoke.json) is one local Windows run, not a
+performance guarantee.
 
 ## Recognition corpus
 
@@ -86,7 +94,9 @@ An annotation can match only once; extra triggers remain unmatched. Report:
 Timestamps describe evaluated audio windows, not an exact speech boundary or
 observed live latency. Matching tolerances are part of the evaluation protocol;
 do not retune them on the held-out set. Zero denominators produce JSON null,
-not fabricated zero error rates. Reports retain the manifest and WAV SHA256
-hashes, versions, selected models and thresholds for reproducibility. Report
-exposure, sample counts and confidence intervals when interpreting rates; a
-short silence smoke with zero triggers is not evidence of a low real-world rate.
+not fabricated zero error rates.
+
+Reports retain the manifest and WAV SHA256 hashes, versions, selected models
+and thresholds for reproducibility. Report exposure, sample counts and
+confidence intervals when interpreting rates; a short silence smoke with zero
+triggers is not evidence of a low real-world rate.

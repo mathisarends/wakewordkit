@@ -79,9 +79,11 @@ leaves the previous stream intact. Add per-stream state to `Stream`, and state
 that survives a reset to the detector.
 
 `smelt.yml` turns this into checks: the layers above, named importers for each
-third-party integration, no eager import of inference or the `train` extra, plain module names
-(no `_module.py`, `__all__` only in `__init__.py`) and the test layout below. It
-extends the shared house policy, which the dev group installs. Run
+third-party integration, no eager import of inference or the `train` extra, plain
+module names (no `_module.py`, `__all__` only in `__init__.py`), the test layout
+below and word budgets for this file, the README and `docs/`.
+
+It extends the shared house policy, which the dev group installs. Run
 `uv run smelt explain <rule>` for any finding.
 
 Code carries no comments, and only Protocols and abstract classes have docstrings.
@@ -129,11 +131,12 @@ the `openwakeword` fixture, which replaces `openwakeword.model.Model` and record
 every model it loads.
 
 Unit tests use that fake backend, which requires real 1,280-sample model blocks.
+Resampling tests exercise the actual filter, passband and alias rejection.
+Concurrency/device tests use controlled worker barriers and mocked hardware.
+
 `uv run pytest -m integration` runs real inference and checks frame partitioning,
 backend/VAD reset against fresh instances and model compatibility.
 `uv run pytest -m "not integration"` skips those integration tests.
-Resampling tests exercise the actual filter, passband and alias rejection.
-Concurrency/device tests use controlled worker barriers and mocked hardware.
 
 `tools/wheel_smoke.py` builds and installs a wheel and runs inference outside
 the source tree. It creates a temporary environment by default.
