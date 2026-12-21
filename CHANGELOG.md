@@ -146,6 +146,8 @@ except WakeWordKitError:
 - Check the style guide with Smelt 0.31.0 and its house policy. `smelt.yml`
   keeps only project settings; the shared base supplies the rest. README,
   CONTRIBUTING and `docs/` now have word budgets and a 60-word paragraph limit.
+  Module names may not share a prefix across imported siblings or have more
+  than two underscore-separated parts.
 
 See [README.md](README.md) for the full contract and
 [docs/RELEASING.md](docs/RELEASING.md) for the release procedure.
