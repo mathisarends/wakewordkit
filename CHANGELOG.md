@@ -143,6 +143,9 @@ except WakeWordKitError:
   reset replaces the stream object instead of clearing its fields. Isolate the
   openWakeWord file-stem labels behind the backend boundary and move model
   selection next to the model types. No public behavior changes.
+- Check the style guide with Smelt 0.31.0 and its house policy. `smelt.yml`
+  keeps only project settings; the shared base supplies the rest. README,
+  CONTRIBUTING and `docs/` now have word budgets and a 60-word paragraph limit.
 
 See [README.md](README.md) for the full contract and
 [docs/RELEASING.md](docs/RELEASING.md) for the release procedure.
