@@ -109,11 +109,6 @@ docs:
     CONTRIBUTING.md: 1400
     "docs/**/*.md": 1300
 
-ignore:
-  - rule: layout/file-name-convention
-    paths: [.pre-commit-config.yaml]
-    reason: pre-commit reads its configuration only from this file name.
-
 rules:
   api/excess-package-import-paths: error
   api/missing-facade-export: error
