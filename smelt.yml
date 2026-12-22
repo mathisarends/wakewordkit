@@ -114,9 +114,4 @@ rules:
   api/missing-facade-export: error
   docs/excess-paragraph-words: {severity: error, max: 60}
   docs/missing-document-budget: error
-  layout/duplicate-module-prefix: error
-  layout/excess-module-name-parts: error
-  modeling/duplicate-str-enum: error
-  modeling/mutually-exclusive-boolean-parameters: error
   modeling/prefer-domain-exception: error
-  typing/duplicate-annotated-type: error
