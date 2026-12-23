@@ -28,7 +28,7 @@ def test_audio_format_exposes_byte_sizes():
 
     assert format.bytes_per_sample == 4
     assert format.bytes_per_second == 192_000
-    assert MODEL_AUDIO_FORMAT == AudioFormat(16_000, 1, "pcm_s16le")
+    assert AudioFormat(16_000, 1, "pcm_s16le") == MODEL_AUDIO_FORMAT
 
 
 @pytest.mark.parametrize(

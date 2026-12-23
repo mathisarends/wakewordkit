@@ -37,10 +37,12 @@ def synthesize_all(
         return
     logger.info("Synthesizing %d clips with %d workers", len(jobs), workers)
     tasks = _group_by_voice(jobs, random.Random(seed))
-    with Pool(workers, initializer=_init_worker, initargs=(workspace.voices,)) as pool:
-        with tqdm(total=len(jobs), desc="synthesize") as bar:
-            for done in pool.imap_unordered(_run_task, tasks):
-                bar.update(done)
+    with (
+        Pool(workers, initializer=_init_worker, initargs=(workspace.voices,)) as pool,
+        tqdm(total=len(jobs), desc="synthesize") as bar,
+    ):
+        for done in pool.imap_unordered(_run_task, tasks):
+            bar.update(done)
 
 
 def speaker_count(voice_dir: Path, name: str) -> int:

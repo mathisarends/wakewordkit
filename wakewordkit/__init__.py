@@ -13,13 +13,13 @@ from .stream import Detection
 __version__ = "0.6.0"
 
 __all__ = [
+    "MODEL_AUDIO_FORMAT",
     "AudioFormat",
     "AudioFrame",
     "AudioFrameError",
     "ConfigurationError",
     "CustomWakeWord",
     "Detection",
-    "MODEL_AUDIO_FORMAT",
     "ModelError",
     "SampleFormat",
     "StreamError",

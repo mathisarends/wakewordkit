@@ -143,8 +143,9 @@ except WakeWordKitError:
   reset replaces the stream object instead of clearing its fields. Isolate the
   openWakeWord file-stem labels behind the backend boundary and move model
   selection next to the model types. No public behavior changes.
-- Check the style guide with Smelt 0.33.0 and its house policy. `smelt.yml`
-  keeps only project settings; the shared base supplies the rest. README,
+- Check the style guide with Smelt 0.34.0 and its house policy. `smelt.yml`
+  keeps only project settings; checked-in copies of the shared Smelt and Ruff
+  settings supply the rest. README,
   CONTRIBUTING and `docs/` now have word budgets and a 60-word paragraph limit.
   Module names may not share a prefix across imported siblings or have more
   than two underscore-separated parts. Duplicate `StrEnum` classes, mutually

@@ -6,6 +6,7 @@ Install the optional example dependencies first:
 """
 
 import asyncio
+import contextlib
 
 from microphone import MicrophoneFrames
 
@@ -28,7 +29,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        pass

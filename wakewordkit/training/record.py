@@ -64,7 +64,7 @@ def record_long(
 
 
 def _record(
-    seconds: float, device: str | None, show_progress: bool = False
+    seconds: float, device: str | None, *, show_progress: bool = False
 ) -> NDArray[np.float32]:
     frames = int(seconds * SAMPLE_RATE)
     device_id = int(device) if device and device.isdigit() else device
@@ -90,5 +90,5 @@ def _trim(audio: NDArray[np.float32]) -> NDArray[np.float32]:
 
 
 def _save(directory: Path, audio: NDArray[np.float32]) -> None:
-    name = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".wav"
+    name = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f") + ".wav"
     soundfile.write(directory / name, audio, SAMPLE_RATE, subtype="PCM_16")

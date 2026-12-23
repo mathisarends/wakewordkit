@@ -56,11 +56,15 @@ path = "wakewordkit/__init__.py"
 packages = ["wakewordkit"]
 
 [tool.ruff]
-line-length = 88
-target-version = "py312"
+extend = "ruff.base.toml"
 
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "BLE001"]
+# Deferred on purpose: importing the package or running `wakewordkit-train --help`
+# must not load inference or the train extra; see `optional_imports` in smelt.yml.
+[tool.ruff.lint.extend-per-file-ignores]
+"wakewordkit/audio.py" = ["PLC0415"]
+"wakewordkit/backend.py" = ["PLC0415"]
+"wakewordkit/training/__main__.py" = ["PLC0415"]
+"wakewordkit/training/recipe.py" = ["PLC0415"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -80,13 +84,13 @@ dev = [
     "ruff==0.16.0",
     "mypy>=1.19,<2",
     "psutil>=7,<8",
-    "smelt-cli==0.33.0",
+    "smelt-cli==0.34.0",
     "house-policy",
 ]
 
 # The trainer only needs a CPU; avoid multi-GB CUDA wheels in dev and CI.
 [tool.uv.sources]
-house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.33.0", subdirectory = "policies" }
+house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.34.0", subdirectory = "policies" }
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]

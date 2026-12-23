@@ -35,14 +35,7 @@ def main(argv: list[str] | None = None) -> None:
             _run_step("train", recipe, workspace, workers=args.workers)
             _copy_model(workspace, args.output)
         case "record":
-            from . import record as recording
-
-            if args.kind == "positive":
-                recording.record_positive(workspace, args.takes, args.device)
-            else:
-                recording.record_long(
-                    workspace, args.kind, minutes=args.minutes, device=args.device
-                )
+            _record(workspace, args)
         case "listen":
             from .listen import listen
 
@@ -77,6 +70,15 @@ def _run_step(step: str, recipe: Recipe, workspace: Workspace, *, workers: int) 
             from .train import train
 
             train(recipe, workspace)
+
+
+def _record(workspace: Workspace, args: argparse.Namespace) -> None:
+    from .record import record_long, record_positive
+
+    if args.kind == "positive":
+        record_positive(workspace, args.takes, args.device)
+    else:
+        record_long(workspace, args.kind, minutes=args.minutes, device=args.device)
 
 
 def _copy_model(workspace: Workspace, output: Path | None) -> None:
