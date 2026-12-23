@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  style:
+    uses: mathisarends/smelt/.github/workflows/style.yml@v0.34.0
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -32,15 +35,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked --dev
-
-      - name: Lint
-        run: uv run ruff check .
-
-      - name: Format check
-        run: uv run ruff format --check .
-
-      - name: Style guide (smelt)
-        run: uv run smelt check --strict-coverage --fail-on warning --format concise
 
       - name: Test
         run: uv run pytest
@@ -87,13 +81,6 @@ jobs:
       - name: Install the train extra
         if: runner.os == 'Linux'
         run: micromamba run -n wakewordkit315 uv sync --locked --dev --extra train --no-install-package onnxruntime
-
-      - name: Lint, format and style
-        shell: bash
-        run: |
-          micromamba run -n wakewordkit315 uv run --no-sync ruff check .
-          micromamba run -n wakewordkit315 uv run --no-sync ruff format --check .
-          micromamba run -n wakewordkit315 uv run --no-sync smelt check --strict-coverage --fail-on warning --format concise
 
       - name: Test
         run: micromamba run -n wakewordkit315 uv run --no-sync pytest
