@@ -13,12 +13,14 @@ uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 
 ## Checks
 
-CI runs these on Linux with Python 3.12 through 3.15 and on Windows with 3.12 and 3.15:
+CI runs the first four once, through Smelt's shared `style.yml` workflow. It runs
+the others on Linux with Python 3.12 through 3.15 and on Windows with 3.12 and 3.15:
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run smelt check --strict-coverage --fail-on warning
+uv run smelt check --fail-on warning
+uv run house-policy sync --check
 uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
@@ -83,8 +85,10 @@ third-party integration, no eager import of inference or the `train` extra, plai
 module names (no `_module.py`, `__all__` only in `__init__.py`), the test layout
 below and word budgets for this file, the README and `docs/`.
 
-It extends the shared house policy, which the dev group installs. Run
-`uv run smelt explain <rule>` for any finding.
+`smelt.base.yml` and `ruff.base.toml` are copies of the shared house policy. Never
+edit them; put deviations into `smelt.yml` and `pyproject.toml`. After raising the
+`smelt-cli`, `house-policy` and workflow versions together, run
+`uv run house-policy sync`. Run `uv run smelt explain <rule>` for any finding.
 
 Code carries no comments, and only Protocols and abstract classes have docstrings.
 Put a reason into a name or a test name, or into this file.
