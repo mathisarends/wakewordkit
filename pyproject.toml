@@ -80,13 +80,13 @@ dev = [
     "ruff==0.16.0",
     "mypy>=1.19,<2",
     "psutil>=7,<8",
-    "smelt-cli==0.33.0",
+    "smelt-cli==0.34.0",
     "house-policy",
 ]
 
 # The trainer only needs a CPU; avoid multi-GB CUDA wheels in dev and CI.
 [tool.uv.sources]
-house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.33.0", subdirectory = "policies" }
+house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.34.0", subdirectory = "policies" }
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
