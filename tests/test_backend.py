@@ -68,7 +68,7 @@ def test_load_failures_name_the_models(monkeypatch):
 
     monkeypatch.setattr(openwakeword_model, "Model", fail)
 
-    with pytest.raises(ModelError, match="hey_computer.onnx"):
+    with pytest.raises(ModelError, match=r"hey_computer\.onnx"):
         WakeWordScorer(MODELS, 0.0)
 
 

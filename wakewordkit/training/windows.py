@@ -92,6 +92,8 @@ def _slices(paths: list[Path]) -> tuple[Window, ...]:
     for path in paths:
         info = soundfile.info(path)
         frames = int(info.frames * SAMPLE_RATE / info.samplerate)
-        for offset in range(0, max(1, frames - hop), hop):
-            windows.append(Window(WindowMode.NEGATIVE, path, offset, WINDOW_SAMPLES))
+        windows.extend(
+            Window(WindowMode.NEGATIVE, path, offset, WINDOW_SAMPLES)
+            for offset in range(0, max(1, frames - hop), hop)
+        )
     return tuple(windows)

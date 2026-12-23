@@ -30,7 +30,7 @@ def test_matching_does_not_reuse_annotations_or_confuse_labels():
     assert result["latencies"] == pytest.approx([0.15, 0.8])
 
 
-def make_manifest(tmp_path, negative=True, activations=None):
+def make_manifest(tmp_path, *, negative=True, activations=None):
     with wave.open(str(tmp_path / "audio.wav"), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
@@ -57,7 +57,9 @@ def make_manifest(tmp_path, negative=True, activations=None):
 def test_evaluation_reports_misses_without_inventing_negative_exposure(
     openwakeword, tmp_path
 ):
-    path = make_manifest(tmp_path, False, [{"name": "alexa", "end_seconds": 0.8}])
+    path = make_manifest(
+        tmp_path, negative=False, activations=[{"name": "alexa", "end_seconds": 0.8}]
+    )
     report = evaluation.evaluate(path, words=["alexa"])
     metrics = report["metrics"]
     assert metrics["miss_fraction"] == 1.0
@@ -75,6 +77,8 @@ def test_evaluation_runs_real_inference_on_negative_smoke_audio(tmp_path):
 
 
 def test_inconsistent_annotations_are_rejected(openwakeword, tmp_path):
-    manifest = make_manifest(tmp_path, True, [{"name": "alexa", "end_seconds": 0.8}])
+    manifest = make_manifest(
+        tmp_path, negative=True, activations=[{"name": "alexa", "end_seconds": 0.8}]
+    )
     with pytest.raises(ValueError, match="Recording"):
         evaluation.evaluate(manifest, words=["alexa"])

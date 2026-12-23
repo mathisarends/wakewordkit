@@ -2,12 +2,13 @@ import asyncio
 import sys
 import threading
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
 
 class FakeRawInputStream:
-    opened: list["FakeRawInputStream"] = []
+    opened: ClassVar[list["FakeRawInputStream"]] = []
     start_error: Exception | None = None
     stop_error: Exception | None = None
 

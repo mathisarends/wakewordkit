@@ -108,6 +108,15 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
     selected = evaluate(model, sets, validation, step=-1)
     workspace.runs.mkdir(parents=True, exist_ok=True)
     export_onnx(model, workspace.model)
+    _write_report(workspace, selected, history)
+    logger.info("Selected checkpoint: %s", asdict(selected))
+    logger.info("Exported %s", workspace.model)
+    return workspace.model
+
+
+def _write_report(
+    workspace: Workspace, selected: Evaluation, history: list[Evaluation]
+) -> None:
     report = {
         "model": str(workspace.model),
         "selected": asdict(selected),
@@ -115,9 +124,6 @@ def train(recipe: Recipe, workspace: Workspace, seed: int = 0) -> Path:
     }
     report_path = workspace.runs / "report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    logger.info("Selected checkpoint: %s", asdict(selected))
-    logger.info("Exported %s", workspace.model)
-    return workspace.model
 
 
 def _negative_weight(step: int, settings: TrainingSettings) -> float:

@@ -38,8 +38,13 @@ def rank_checkpoint(
         else evaluation.synthetic_recall
     )
     if evaluation.false_positives_per_hour <= target_false_positives_per_hour:
-        return CheckpointRank(True, recall - evaluation.adversarial_false_accept_rate)
-    return CheckpointRank(False, -evaluation.false_positives_per_hour)
+        return CheckpointRank(
+            within_false_activation_budget=True,
+            score=recall - evaluation.adversarial_false_accept_rate,
+        )
+    return CheckpointRank(
+        within_false_activation_budget=False, score=-evaluation.false_positives_per_hour
+    )
 
 
 @torch.no_grad()

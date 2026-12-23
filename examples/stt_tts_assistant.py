@@ -8,6 +8,7 @@ calls, and playback outside WakewordKit. Set OPENAI_API_KEY before running it.
 """
 
 import asyncio
+import contextlib
 import io
 import math
 import time
@@ -134,7 +135,5 @@ def _play_wav(audio: bytes) -> None:
 
 
 if __name__ == "__main__":
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
-    except KeyboardInterrupt:
-        pass

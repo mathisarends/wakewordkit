@@ -39,13 +39,46 @@ def match_events(expected, detections, early, late):
     return {"missed": len(remaining), "unmatched": unmatched, "latencies": latencies}
 
 
+def load_recordings(raw):
+    manifest = json.loads(raw)
+    if manifest.get("schema_version") != 1 or not manifest.get("recordings"):
+        raise ValueError("Manifest needs schema_version=1 and non-empty recordings.")
+    return manifest["recordings"]
+
+
+def load_annotations(recording):
+    events = recording.get("activations", [])
+    negative = recording.get("negative")
+    if (
+        not isinstance(negative, bool)
+        or (negative and events)
+        or (not negative and not events)
+    ):
+        raise ValueError(
+            "Recording needs negative=true without events, or false with annotations."
+        )
+    return events, negative
+
+
+def require_events_within(events, names, duration):
+    for event in events:
+        end = event["end_seconds"]
+        if (
+            event.get("name") not in names
+            or not math.isfinite(end)
+            or not 0 <= end <= duration
+        ):
+            raise ValueError(
+                "Annotation needs a selected model name "
+                "and a finite end within the WAV."
+            )
+
+
 def evaluate(manifest_path, *, words, threshold=0.5, cooldown=1.5, early=0.5, late=1.0):
     if not all(math.isfinite(value) and value >= 0 for value in (early, late)):
         raise ValueError("Matching tolerances must be finite and non-negative.")
     raw = manifest_path.read_bytes()
-    manifest = json.loads(raw)
-    if manifest.get("schema_version") != 1 or not manifest.get("recordings"):
-        raise ValueError("Manifest needs schema_version=1 and non-empty recordings.")
+    annotated_recordings = load_recordings(raw)
     if not words:
         raise ValueError("Select at least one wake word.")
     started = time.perf_counter()
@@ -56,21 +89,11 @@ def evaluate(manifest_path, *, words, threshold=0.5, cooldown=1.5, early=0.5, la
     recordings, latencies, calls = [], [], []
     negative_seconds = total_seconds = cpu_seconds = 0.0
     false_activations = missed = positives = unmatched = 0
-    for index, recording in enumerate(manifest["recordings"]):
+    for index, recording in enumerate(annotated_recordings):
         if index:
             detector.reset()
         path = manifest_path.parent / recording["path"]
-        events = recording.get("activations", [])
-        negative = recording.get("negative")
-        if (
-            not isinstance(negative, bool)
-            or (negative and events)
-            or (not negative and not events)
-        ):
-            raise ValueError(
-                "Recording needs negative=true without events, "
-                "or false with annotations."
-            )
+        events, negative = load_annotations(recording)
         detections = []
         with path.open("rb") as file:
             checksum = hashlib.file_digest(file, "sha256").hexdigest()
@@ -81,17 +104,7 @@ def evaluate(manifest_path, *, words, threshold=0.5, cooldown=1.5, early=0.5, la
             duration = wav.getnframes() / format.sample_rate
             if duration <= 0:
                 raise ValueError("Evaluation recordings must not be empty.")
-            for event in events:
-                end = event["end_seconds"]
-                if (
-                    event.get("name") not in detector.names
-                    or not math.isfinite(end)
-                    or not 0 <= end <= duration
-                ):
-                    raise ValueError(
-                        "Annotation needs a selected model name "
-                        "and a finite end within the WAV."
-                    )
+            require_events_within(events, detector.names, duration)
 
             def run(frame=None, *, format=format, detections=detections):
                 nonlocal cpu_seconds, peak_rss
