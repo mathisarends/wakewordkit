@@ -69,11 +69,9 @@ def _accepts_embeddings(inputs: Sequence[Any], available_frames: int) -> bool:
     if not _is_single_float_tensor(inputs, rank=3):
         return False
     batch, frames, embedding_size = inputs[0].shape
+    fits_buffer = isinstance(frames, int) and 1 <= frames <= available_frames
     return (
-        _supports_batch_one(batch)
-        and isinstance(frames, int)
-        and 1 <= frames <= available_frames
-        and embedding_size == _EMBEDDING_SIZE
+        _supports_batch_one(batch) and fits_buffer and embedding_size == _EMBEDDING_SIZE
     )
 
 
