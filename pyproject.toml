@@ -58,13 +58,19 @@ packages = ["wakewordkit"]
 [tool.ruff]
 extend = ".smelt/ruff.toml"
 
-# Deferred on purpose: importing the package or running `wakewordkit-train --help`
-# must not load inference or the train extra; see `optional_imports` in smelt.yml.
+[tool.ruff.lint]
+extend-select = ["TID253"]
+
+# Importing the package or reading `wakewordkit-train --help` must not load these.
+# `optional_imports` in smelt.yml checks the same boundary for transitive imports.
+[tool.ruff.lint.flake8-tidy-imports]
+banned-module-level-imports = ["openwakeword.model", "soxr", "yaml"]
+
 [tool.ruff.lint.extend-per-file-ignores]
-"wakewordkit/audio.py" = ["PLC0415"]
-"wakewordkit/backend.py" = ["PLC0415"]
+# The dev environment always has these modules, and tests replace parts of them.
+"tests/**" = ["TID253"]
+# Each subcommand loads its own step, so `--help` works without the train extra.
 "wakewordkit/training/__main__.py" = ["PLC0415"]
-"wakewordkit/training/recipe.py" = ["PLC0415"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
