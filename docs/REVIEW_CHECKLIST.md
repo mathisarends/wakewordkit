@@ -29,7 +29,7 @@ The recognition corpus limitation is tracked separately below.
 | 22 | Positional `*wake_words`; iterable/empty-list arguments rejected, no-argument default retained. |
 | 23 | Optional model sample index and timestamp, with precise window semantics; score calibration caveat. |
 | 24 | Literal encoding and typed NumPy/byte-buffer inputs, exported aliases, strict mypy public API consumer and CI. |
-| 25 | One Hatch version source, current Python/examples setup and matching pinned Ruff versions. |
+| 25 | One Hatch version source, current Python/examples setup and one Ruff version, taken from the lockfile. |
 | 26 | Offline WAV finish, stream cleanup on failed/cancelled start, bounded callback-side buffering and one pending wakeup; mocked device tests. |
 
 Additional evaluation infrastructure: `tools/benchmark.py` records startup,

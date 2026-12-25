@@ -1,9 +1,9 @@
 repos:
   - repo: local
     hooks:
-      - id: smelt-staged
-        name: smelt
-        entry: uv run smelt check --staged --strict-coverage --fail-on warning
+      - id: smelt-verify
+        name: smelt verify
+        entry: uv run --frozen smelt verify
         language: system
         pass_filenames: false
         always_run: true
@@ -19,10 +19,3 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: debug-statements
-
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.0
-    hooks:
-      - id: ruff
-        args: [--fix]
-      - id: ruff-format
