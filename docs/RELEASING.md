@@ -16,10 +16,7 @@ is v0.4.0. Do not reuse either published version/tag.
 
    ```bash
    uv sync --locked --dev
-   uv run ruff check .
-   uv run ruff format --check .
-   uv run smelt check --fail-on warning
-   uv run house-policy sync --check
+   uv run smelt verify
    uv run mypy
    uv run pytest
    uv run python tools/wheel_smoke.py

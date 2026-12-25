@@ -13,14 +13,12 @@ uv sync --locked --dev --extra train     # optional trainer (CPU torch, Piper)
 
 ## Checks
 
-CI runs the first four once, through Smelt's shared `style.yml` workflow. It runs
-the others on Linux with Python 3.12 through 3.15 and on Windows with 3.12 and 3.15:
+CI runs `smelt verify` once. It covers Ruff, formatting, Smelt and the shared policy
+files. The other checks run on Linux with Python 3.12 through 3.15 and on Windows
+with 3.12 and 3.15:
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run smelt check --fail-on warning
-uv run house-policy sync --check
+uv run smelt verify
 uv run mypy
 uv run pytest
 uv run python tools/wheel_smoke.py
@@ -55,8 +53,9 @@ uv run pytest tests/training
 Without the extra, `tests/training` is skipped and the core `mypy` run
 excludes the trainer.
 
-Use `uv run ruff format .` to apply formatting. Ruff is pinned to the same version
-in the dev group and pre-commit hooks. Optionally run `uvx pre-commit install`.
+Use `uv run ruff check --fix` and `uv run ruff format` to apply fixes. The lockfile
+sets the Ruff version for CI and hooks. Optionally run `uvx pre-commit install`; its
+hook runs `smelt verify` and changes no files.
 The package version has one source: `wakewordkit.__version__`, read by Hatch.
 
 ## Architecture
@@ -85,10 +84,10 @@ third-party integration, no eager import of inference or the `train` extra, plai
 module names (no `_module.py`, `__all__` only in `__init__.py`), the test layout
 below and word budgets for this file, the README and `docs/`.
 
-`smelt.base.yml` and `ruff.base.toml` are copies of the shared house policy. Never
+`.smelt/base.yml` and `.smelt/ruff.toml` are copies of the shared Smelt Policy. Never
 edit them; put deviations into `smelt.yml` and `pyproject.toml`. After raising the
-`smelt-cli`, `house-policy` and workflow versions together, run
-`uv run house-policy sync`. Run `uv run smelt explain <rule>` for any finding.
+`smelt-cli` version, run `uv run smelt policy sync`. Run `uv run smelt explain <rule>`
+for any finding.
 
 Code carries no comments, and only Protocols and abstract classes have docstrings.
 Put a reason into a name or a test name, or into this file.
