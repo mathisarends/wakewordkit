@@ -143,7 +143,7 @@ except WakeWordKitError:
   reset replaces the stream object instead of clearing its fields. Isolate the
   openWakeWord file-stem labels behind the backend boundary and move model
   selection next to the model types. No public behavior changes.
-- Check the style guide with Smelt 0.36.0 and the shared Smelt Policy. `smelt.yml`
+- Check the style guide with Smelt 0.37.0 and the shared Smelt Policy. `smelt.yml`
   keeps only project settings; the managed copies in `.smelt/` supply the rest.
   `smelt verify` runs Ruff, formatting and Smelt in one step. README,
   CONTRIBUTING and `docs/` now have word budgets and a 60-word paragraph limit.

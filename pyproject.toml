@@ -89,7 +89,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "mypy>=1.19,<2",
     "psutil>=7,<8",
-    "smelt-cli[policy]==0.36.0",
+    "smelt-cli[policy]==0.37.0",
 ]
 
 # The trainer only needs a CPU; avoid multi-GB CUDA wheels in dev and CI.
